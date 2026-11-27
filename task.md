@@ -15,12 +15,15 @@ Daftar urutan revisi yang dieksekusi bertahap (Alur Efisien: Data -> Teks -> Out
   - UI Web/Ekstensi menampilkan area preview/tab untuk Poin 3.1, Poin 3.2, dan Semua (3.1 & 3.2).
   - Status: Selesai diimplementasikan dan diverifikasi pada PDF & DOCX.
 
-- [ ] **Step 3 (Eks Task 7 + Task 3): Normalisasi Ejaan PUEBI & Cetak Miring Istilah Asing**
-  - Normalisasi kata campuran Indonesia-Inggris (misal: `diupload` -> `di-`*upload*, `menginput` -> `meng-`*input*).
-  - Menggunakan kamus istilah asing/Inggris komprehensif (< 500 KB) berbasis Set/Trie lookup.
-  - Filter stopwords bahasa Indonesia agar kata lokal tidak salah termiringkan.
-  - Menangani aturan akhiran kata kerja/benda asing (`-ing`, `-tion`, `-ment`, `-ed`).
-  - Status: Antrean berikutnya.
+- [x] **Step 3 (Eks Task 7 + Task 3): Normalisasi Ejaan PUEBI & Cetak Miring Istilah Asing**
+  - Normalisasi kata campuran Indonesia-Inggris (misal: `diupload` -> `di-`*upload*, `menginput` -> `meng-`*input*, `penginputan` -> `peng-`*input*-*an*).
+  - Kata serapan baku Indonesia (`diunggah`, `diunduh`) tetap tegak dan tanpa tanda strip.
+  - Menggunakan kamus istilah asing/Inggris komprehensif berbasis Set lookup.
+  - Frasa asing multi-word (*User Acceptance Test*, *System Integration Testing*, *single sign-on*, *joint audit*, *exit meeting*, *Learning Management System*, dll.) dicetak miring utuh.
+  - Filter stopwords bahasa Indonesia (`proses`, `fungsi`, `sistem`, `aplikasi`, `validasi`, `parameter`, `media`, `laporan`, `absensi`, `monitoring`, dll.) tetap tegak.
+  - Akronim kapital (all-caps) 2 huruf atau lebih (`UAT`, `SIT`, `OJK`, `ARO`, `APOLO`, `PMV`, `TKT`, `PPATK`, dll.) tetap tegak.
+  - Terintegrasi penuh pada Python OpenXML Engine, Web Popup UI, Chrome Extension, dan fungsi Copy with Formatting (HTML/Word).
+  - Status: Selesai diimplementasikan dan diverifikasi pada PDF & DOCX.
 
 - [ ] **Step 4 (Eks Task 2): Penyempurnaan "Copy with Formatting" (Konversi ke Native Word Auto-List)**
   - Mengubah struktur clipboard HTML menjadi nested list standar Word (`<ol type="1">`, `<ol type="a">`, `<li>`).
@@ -35,4 +38,4 @@ Daftar urutan revisi yang dieksekusi bertahap (Alur Efisien: Data -> Teks -> Out
   - Status: Antrean final.
 
 ---
-*Status: Step 2 selesai & terverifikasi. Siap lanjut ke Step 3 (PUEBI & Cetak Miring Istilah Asing).*
+*Status: Step 3 selesai & terverifikasi. Siap lanjut ke Step 4 (Penyempurnaan "Copy with Formatting" ke Native Word Auto-List).*

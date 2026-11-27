@@ -269,6 +269,154 @@ DEFAULT_T42_ITEMS_32 = [
     "Validitas data akan diuji pada User Acceptance Test (UAT)"
 ]
 
+FOREIGN_PHRASES = [
+    'User Acceptance Test', 'System Integration Testing', 'Learning Management System',
+    'single sign-on', 'user-friendly', 'joint audit', 'exit meeting',
+    'server development', 'server production', 'server staging',
+    'real-time', 'e-learning', 'unit test', 'smoke test', 'stress test',
+    'load test', 'regression test', 'data warehouse', 'batch processing',
+    'service level agreement', 'front-end', 'back-end', 'full-stack',
+    'end-to-end', 'pull request', 'merge request', 'code review',
+    'health check', 'high availability', 'load balancer', 'disaster recovery'
+]
+
+FOREIGN_WORDS = {
+    'input', 'output', 'storage', 'client', 'server', 'existing', 'upload',
+    'download', 'view', 'file', 'deploy', 'update', 'bugs', 'bug', 'review',
+    'thumbnail', 'minisite', 'responsive', 'tools', 'tool', 'online', 'offline',
+    'dashboard', 'query', 'database', 'staging', 'testing', 'tester', 'developer',
+    'development', 'framework', 'error', 'field', 'dropdown', 'pop-up', 'popup',
+    'login', 'logout', 'flag', 'default', 'header', 'footer',
+    'cookie', 'session', 'cache', 'bypass', 'patch', 'commit', 'merge', 'branch',
+    'master', 'endpoint', 'payload', 'token', 'request', 'response', 'log',
+    'logging', 'audit', 'runner', 'script', 'syntax', 'render', 'mock', 'null',
+    'string', 'boolean', 'integer', 'float', 'array', 'object', 'list', 'table',
+    'record', 'row', 'column', 'card', 'badge', 'modal', 'tooltip', 'layout',
+    'interface', 'gateway', 'router', 'network', 'traffic', 'engine', 'scheduler',
+    'trigger', 'cron', 'job', 'queue', 'worker', 'daemon', 'memory', 'disk', 'cpu',
+    'host', 'domain', 'url', 'cloud', 'cluster', 'node', 'instance', 'container',
+    'docker', 'pod', 'pipeline', 'release', 'tag', 'issue', 'ticket', 'defect',
+    'enhancement', 'feature', 'hotfix', 'rollback', 'revert', 'push', 'pull',
+    'fetch', 'rebase', 'stash', 'diff', 'remote', 'local', 'repo', 'repository',
+    'build', 'compile', 'debug', 'trace', 'profiling', 'benchmark', 'metric',
+    'alert', 'monitor', 'uptime', 'downtime', 'failover', 'backup', 'restore',
+    'firewall', 'vpn', 'ssl', 'tls', 'certificate', 'encryption', 'decryption',
+    'hash', 'salt', 'auth', 'authentication', 'authorization', 'credential',
+    'permission', 'role', 'user', 'admin', 'superadmin', 'guest', 'tenant',
+    'workspace', 'account', 'profile', 'setting', 'config', 'configuration',
+    'env', 'variable', 'secret', 'key', 'value', 'param', 'argument', 'option',
+    'command', 'template', 'theme', 'style', 'font', 'icon', 'asset',
+    'image', 'video', 'audio', 'attachment', 'folder', 'directory', 'path', 'link',
+    'route', 'service', 'microservice', 'monolith', 'socket', 'packet', 'middleware',
+    'interceptor', 'handler', 'controller', 'model', 'entity', 'schema', 'migration',
+    'seed', 'factory', 'fixture', 'test', 'coverage', 'stub', 'spy', 'assertion',
+    'expectation', 'artifact', 'sandbox', 'email', 'e-mail',
+    'approve', 'approval', 'submit', 'submission', 'export', 'import', 'reset',
+    'click', 'check', 'cancel', 'delete', 'generate', 'refresh', 'sync', 'synchronize',
+    'filter', 'search', 'print', 'preview', 'scan', 'edit', 'connect', 'disconnect',
+    'install', 'uninstall', 'setup', 'guide', 'manual'
+}
+
+ID_STOPWORDS = {
+    'ke', 'di', 'dari', 'pada', 'untuk', 'dan', 'atau', 'serta', 'dengan',
+    'oleh', 'ini', 'itu', 'yang', 'akan', 'telah', 'sudah', 'belum', 'tidak',
+    'bukan', 'ada', 'bisa', 'dapat', 'harus', 'jika', 'bila', 'maka', 'karena',
+    'sebab', 'seperti', 'sebagai', 'antara', 'lain', 'dalam', 'atas', 'bawah',
+    'luar', 'ruang', 'lingkup', 'fungsi', 'rencana', 'laporan', 'pengujian',
+    'sistem', 'aplikasi', 'modul', 'menu', 'halaman', 'fitur', 'proses', 'tahap',
+    'langkah', 'catatan', 'nomor', 'surat', 'referensi', 'tanggal', 'waktu',
+    'status', 'hasil', 'temuan', 'tindak', 'lanjut', 'kewajiban', 'pelaporan',
+    'pengawasan', 'pemeriksaan', 'data', 'informasi', 'akumulasi', 'jumlah',
+    'bukti', 'penyampaian', 'pembukaan', 'blokir', 'daftar', 'pihak',
+    'terindikasi', 'pidana', 'asal', 'penarikan', 'perubahan', 'nama', 'izin',
+    'usaha', 'validasi', 'minimal', 'pengisian', 'angka', 'sebesar', 'penolakan',
+    'secara', 'berulang', 'perizinan', 'notifikasi', 'melalui', 'penyesuaian',
+    'nomenklatur', 'menjadi', 'pelaksanaan', 'mengenai', 'gambaran', 'umum',
+    'pengenaan', 'sanksi', 'keterlambatan', 'selain', 'tanda', 'terima',
+    'monitoring', 'absensi', 'unggah', 'unduh', 'lihat', 'tampilan', 'mengacu',
+    'lampiran', 'format', 'struktur', 'permohonan', 'hak', 'akses', 'terdampak',
+    'validitas', 'orang', 'bagian', 'manajemen', 'program', 'kualitas',
+    'personil', 'durasi', 'target', 'jaringan', 'tugas', 'tanggung', 'jawab',
+    'satuan', 'kerja', 'koordinator', 'air', 'cat', 'buku', 'tali', 'pasar',
+    'kantor', 'desa', 'kota', 'parameter', 'media', 'berkas'
+}
+
+def format_puebi_and_foreign_text(text):
+    """
+    1. Menstandarkan bentuk imbuhan PUEBI untuk kata serapan asing (di-upload, meng-input, dll.)
+    2. Mencetak miring (tag <i></i>) istilah bahasa asing/Inggris.
+    """
+    # Normalisasi kata Indonesia yang salah ber-strip
+    text = re.sub(r'\bdi[\s\-]+unggah\b', 'diunggah', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bdi[\s\-]+unduh\b', 'diunduh', text, flags=re.IGNORECASE)
+
+    # Khusus penginputan -> peng-input-an
+    text = re.sub(r'\bpenginputan\b', 'peng-<i>input</i>-an', text, flags=re.IGNORECASE)
+
+    # Imbuhan PUEBI untuk kata asing
+    puebi_roots = '|'.join(sorted(FOREIGN_WORDS, key=len, reverse=True))
+
+    def repl_puebi(m):
+        prefix = m.group(1)
+        root = m.group(2)
+        suffix = m.group(3) if m.group(3) else ''
+        if suffix:
+            return f'{prefix}-<i>{root}</i>-{suffix}'
+        return f'{prefix}-<i>{root}</i>'
+
+    prefixes = r'(?:di|meng|men|mem|menge|peng|pem|pen|penge|ter|ber)'
+    pattern_nostrip = rf'\b({prefixes})({puebi_roots})(kan|i|an|nya)?\b'
+    text = re.sub(pattern_nostrip, repl_puebi, text, flags=re.IGNORECASE)
+
+    pattern_strip = rf'\b({prefixes})[\s\-]+({puebi_roots})(?:[\s\-]+(kan|i|an|nya))?\b'
+    text = re.sub(pattern_strip, repl_puebi, text, flags=re.IGNORECASE)
+
+    # Frasa asing multi-word
+    for phrase in sorted(FOREIGN_PHRASES, key=len, reverse=True):
+        pattern = rf'(?<!<i>)\b{re.escape(phrase)}\b(?!</i>)'
+        text = re.sub(pattern, lambda m: f'<i>{m.group(0)}</i>', text, flags=re.IGNORECASE)
+
+    # Kata asing tunggal di luar tag <i>
+    def repl_word(m):
+        word = m.group(0)
+        low = word.lower()
+        if word.isupper() and len(word) >= 2:
+            return word
+        if low in ID_STOPWORDS:
+            return word
+        if low in FOREIGN_WORDS:
+            return f'<i>{word}</i>'
+        return word
+
+    parts = re.split(r'(<[^>]+>)', text)
+    inside_i = False
+    for idx, p in enumerate(parts):
+        if p.lower() == '<i>':
+            inside_i = True
+        elif p.lower() == '</i>':
+            inside_i = False
+        elif not inside_i and not p.startswith('<'):
+            parts[idx] = re.sub(r'\b[a-zA-Z0-9_\-]+\b', repl_word, p)
+
+    res = ''.join(parts)
+    res = re.sub(r'<i>\s*<i>', '<i>', res)
+    res = re.sub(r'</i>\s*</i>', '</i>', res)
+    return res
+
+def html_to_runs(text, is_bold=False):
+    """Mengubah string berisi tag <i>...</i> menjadi daftar run terstruktur."""
+    runs = []
+    parts = re.split(r'(</?i>)', text, flags=re.IGNORECASE)
+    is_italic = False
+    for p in parts:
+        if p.lower() == '<i>':
+            is_italic = True
+        elif p.lower() == '</i>':
+            is_italic = False
+        elif p:
+            runs.append({'text': p, 'bold': is_bold, 'italic': is_italic})
+    return runs
+
 def parse_scope_1_2_from_tokens(tokens):
     """
     Mengekstrak subbab 1.2 (Fungsi-fungsi yang tidak diuji) dari tokens PDF
@@ -635,7 +783,7 @@ def standardize_punctuation_items(items):
     return final_items
 
 def populate_cell_paragraphs(target_cell, items, ns):
-    """Mengisi cell tabel Word dengan paragraf rapi Bookman Old Style 10pt."""
+    """Mengisi cell tabel Word dengan paragraf rapi Bookman Old Style 10pt dan runs berformat italic/bold."""
     tcPr = target_cell.find(f"{{{ns['w']}}}tcPr")
     target_cell.clear()
     if tcPr is not None:
@@ -654,25 +802,35 @@ def populate_cell_paragraphs(target_cell, items, ns):
             ind = ET.SubElement(pPr, f"{{{ns['w']}}}ind")
             ind.set(f"{{{ns['w']}}}left", "400")
 
-        r = ET.SubElement(p, f"{{{ns['w']}}}r")
-        rPr = ET.SubElement(r, f"{{{ns['w']}}}rPr")
+        # Format teks dengan aturan PUEBI & cetak miring istilah asing
+        formatted_html = format_puebi_and_foreign_text(clean_l)
+        runs_data = html_to_runs(formatted_html)
 
-        # Font: Bookman Old Style
-        rFonts = ET.SubElement(rPr, f"{{{ns['w']}}}rFonts")
-        rFonts.set(f"{{{ns['w']}}}ascii", "Bookman Old Style")
-        rFonts.set(f"{{{ns['w']}}}hAnsi", "Bookman Old Style")
-        rFonts.set(f"{{{ns['w']}}}cs", "Bookman Old Style")
+        for r_data in runs_data:
+            r = ET.SubElement(p, f"{{{ns['w']}}}r")
+            rPr = ET.SubElement(r, f"{{{ns['w']}}}rPr")
 
-        # Size: 10 pt (sz val = 20, szCs val = 20)
-        sz = ET.SubElement(rPr, f"{{{ns['w']}}}sz")
-        sz.set(f"{{{ns['w']}}}val", "20")
-        szCs = ET.SubElement(rPr, f"{{{ns['w']}}}szCs")
-        szCs.set(f"{{{ns['w']}}}val", "20")
+            # Font: Bookman Old Style
+            rFonts = ET.SubElement(rPr, f"{{{ns['w']}}}rFonts")
+            rFonts.set(f"{{{ns['w']}}}ascii", "Bookman Old Style")
+            rFonts.set(f"{{{ns['w']}}}hAnsi", "Bookman Old Style")
+            rFonts.set(f"{{{ns['w']}}}cs", "Bookman Old Style")
 
-        t = ET.SubElement(r, f"{{{ns['w']}}}t")
-        t.text = clean_l
-        if clean_l.startswith(' ') or clean_l.endswith(' '):
-            t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            # Size: 10 pt (sz val = 20, szCs val = 20)
+            sz = ET.SubElement(rPr, f"{{{ns['w']}}}sz")
+            sz.set(f"{{{ns['w']}}}val", "20")
+            szCs = ET.SubElement(rPr, f"{{{ns['w']}}}szCs")
+            szCs.set(f"{{{ns['w']}}}val", "20")
+
+            if r_data.get('bold'):
+                ET.SubElement(rPr, f"{{{ns['w']}}}b")
+            if r_data.get('italic'):
+                ET.SubElement(rPr, f"{{{ns['w']}}}i")
+
+            t = ET.SubElement(r, f"{{{ns['w']}}}t")
+            t.text = r_data['text']
+            if r_data['text'].startswith(' ') or r_data['text'].endswith(' '):
+                t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
 
         target_cell.append(p)
 
@@ -918,6 +1076,10 @@ def main():
         tokens = extract_pdf_tokens(t41_file)
         items_31 = parse_scope_from_tokens(tokens)
         items_32 = parse_scope_1_2_from_tokens(tokens)
+
+    # Terapkan standarisasi PUEBI & cetak miring istilah asing
+    items_31 = [format_puebi_and_foreign_text(it) for it in items_31]
+    items_32 = [format_puebi_and_foreign_text(it) for it in items_32]
 
     print(f"\n[INFO] Berhasil mengekstrak Ruang Lingkup Dokumen:")
     print(f"\n=== 3.1. Fungsi-fungsi yang diuji ({len(items_31)} item) ===\n")

@@ -813,6 +813,8 @@ async function extractScopeFromDocx(arrayBuffer) {
   }));
 
   applyStandardizedPunctuation(paragraphs32);
+  applyPuebiAndForeignFormatting(finalDocxParagraphs);
+  applyPuebiAndForeignFormatting(paragraphs32);
 
   return { scope31: finalDocxParagraphs, scope32: paragraphs32 };
 }
@@ -1096,6 +1098,8 @@ function parseScopeTokensRich(tokens) {
   }));
 
   applyStandardizedPunctuation(paragraphs32);
+  applyPuebiAndForeignFormatting(paragraphs);
+  applyPuebiAndForeignFormatting(paragraphs32);
 
   return { scope31: paragraphs, scope32: paragraphs32 };
 }
@@ -1175,6 +1179,197 @@ function formatParagraphEnding(paragraph, suffix) {
   t = t.replace(/[;.,:!\s]+$/, '');     // Hapus tanda baca lama
 
   lastRun.text = t + suffix;
+}
+
+// ---------------------------------------------------------------------------
+// STANDARISASI PUEBI & CETAK MIRING (ITALIC) KATA/ISTILAH ASING
+// ---------------------------------------------------------------------------
+
+const FOREIGN_PHRASES = [
+  'User Acceptance Test', 'System Integration Testing', 'Learning Management System',
+  'single sign-on', 'user-friendly', 'joint audit', 'exit meeting',
+  'server development', 'server production', 'server staging',
+  'real-time', 'e-learning', 'unit test', 'smoke test', 'stress test',
+  'load test', 'regression test', 'data warehouse', 'batch processing',
+  'service level agreement', 'front-end', 'back-end', 'full-stack',
+  'end-to-end', 'pull request', 'merge request', 'code review',
+  'health check', 'high availability', 'load balancer', 'disaster recovery'
+];
+
+const FOREIGN_WORDS = new Set([
+  'input', 'output', 'storage', 'client', 'server', 'existing', 'upload',
+  'download', 'view', 'file', 'deploy', 'update', 'bugs', 'bug', 'review',
+  'thumbnail', 'minisite', 'responsive', 'tools', 'tool', 'online', 'offline',
+  'dashboard', 'query', 'database', 'staging', 'testing', 'tester', 'developer',
+  'development', 'framework', 'error', 'field', 'dropdown', 'pop-up', 'popup',
+  'login', 'logout', 'flag', 'default', 'header', 'footer',
+  'cookie', 'session', 'cache', 'bypass', 'patch', 'commit', 'merge', 'branch',
+  'master', 'endpoint', 'payload', 'token', 'request', 'response', 'log',
+  'logging', 'audit', 'runner', 'script', 'syntax', 'render', 'mock', 'null',
+  'string', 'boolean', 'integer', 'float', 'array', 'object', 'list', 'table',
+  'record', 'row', 'column', 'card', 'badge', 'modal', 'tooltip', 'layout',
+  'interface', 'gateway', 'router', 'network', 'traffic', 'engine', 'scheduler',
+  'trigger', 'cron', 'job', 'queue', 'worker', 'daemon', 'memory', 'disk', 'cpu',
+  'host', 'domain', 'url', 'cloud', 'cluster', 'node', 'instance', 'container',
+  'docker', 'pod', 'pipeline', 'release', 'tag', 'issue', 'ticket', 'defect',
+  'enhancement', 'feature', 'hotfix', 'rollback', 'revert', 'push', 'pull',
+  'fetch', 'rebase', 'stash', 'diff', 'remote', 'local', 'repo', 'repository',
+  'build', 'compile', 'debug', 'trace', 'profiling', 'benchmark', 'metric',
+  'alert', 'monitor', 'uptime', 'downtime', 'failover', 'backup', 'restore',
+  'firewall', 'vpn', 'ssl', 'tls', 'certificate', 'encryption', 'decryption',
+  'hash', 'salt', 'auth', 'authentication', 'authorization', 'credential',
+  'permission', 'role', 'user', 'admin', 'superadmin', 'guest', 'tenant',
+  'workspace', 'account', 'profile', 'setting', 'config', 'configuration',
+  'env', 'variable', 'secret', 'key', 'value', 'param', 'argument', 'option',
+  'command', 'template', 'theme', 'style', 'font', 'icon', 'asset',
+  'image', 'video', 'audio', 'attachment', 'folder', 'directory', 'path', 'link',
+  'route', 'service', 'microservice', 'monolith', 'socket', 'packet', 'middleware',
+  'interceptor', 'handler', 'controller', 'model', 'entity', 'schema', 'migration',
+  'seed', 'factory', 'fixture', 'test', 'coverage', 'stub', 'spy', 'assertion',
+  'expectation', 'artifact', 'sandbox', 'email', 'e-mail',
+  'approve', 'approval', 'submit', 'submission', 'export', 'import', 'reset',
+  'click', 'check', 'cancel', 'delete', 'generate', 'refresh', 'sync', 'synchronize',
+  'filter', 'search', 'print', 'preview', 'scan', 'edit', 'connect', 'disconnect',
+  'install', 'uninstall', 'setup', 'guide', 'manual'
+]);
+
+const ID_STOPWORDS = new Set([
+  'ke', 'di', 'dari', 'pada', 'untuk', 'dan', 'atau', 'serta', 'dengan',
+  'oleh', 'ini', 'itu', 'yang', 'akan', 'telah', 'sudah', 'belum', 'tidak',
+  'bukan', 'ada', 'bisa', 'dapat', 'harus', 'jika', 'bila', 'maka', 'karena',
+  'sebab', 'seperti', 'sebagai', 'antara', 'lain', 'dalam', 'atas', 'bawah',
+  'luar', 'ruang', 'lingkup', 'fungsi', 'rencana', 'laporan', 'pengujian',
+  'sistem', 'aplikasi', 'modul', 'menu', 'halaman', 'fitur', 'proses', 'tahap',
+  'langkah', 'catatan', 'nomor', 'surat', 'referensi', 'tanggal', 'waktu',
+  'status', 'hasil', 'temuan', 'tindak', 'lanjut', 'kewajiban', 'pelaporan',
+  'pengawasan', 'pemeriksaan', 'data', 'informasi', 'akumulasi', 'jumlah',
+  'bukti', 'penyampaian', 'pembukaan', 'blokir', 'daftar', 'pihak',
+  'terindikasi', 'pidana', 'asal', 'penarikan', 'perubahan', 'nama', 'izin',
+  'usaha', 'validasi', 'minimal', 'pengisian', 'angka', 'sebesar', 'penolakan',
+  'secara', 'berulang', 'perizinan', 'notifikasi', 'melalui', 'penyesuaian',
+  'nomenklatur', 'menjadi', 'pelaksanaan', 'mengenai', 'gambaran', 'umum',
+  'pengenaan', 'sanksi', 'keterlambatan', 'selain', 'tanda', 'terima',
+  'monitoring', 'absensi', 'unggah', 'unduh', 'lihat', 'tampilan', 'mengacu',
+  'lampiran', 'format', 'struktur', 'permohonan', 'hak', 'akses', 'terdampak',
+  'validitas', 'orang', 'bagian', 'manajemen', 'program', 'kualitas',
+  'personil', 'durasi', 'target', 'jaringan', 'tugas', 'tanggung', 'jawab',
+  'satuan', 'kerja', 'koordinator', 'air', 'cat', 'buku', 'tali', 'pasar',
+  'kantor', 'desa', 'kota', 'parameter', 'media', 'berkas'
+]);
+
+/**
+ * Memformat string teks sesuai kaidah PUEBI & mencetak miring (tag <i></i>) istilah asing.
+ */
+function formatPuebiAndForeignText(text) {
+  if (!text) return '';
+
+  // 1. Normalisasi kata Indonesia yang salah ber-strip
+  text = text.replace(/\bdi[\s\-]+unggah\b/gi, 'diunggah');
+  text = text.replace(/\bdi[\s\-]+unduh\b/gi, 'diunduh');
+
+  // 2. Bentuk baku serapan khusus
+  text = text.replace(/\bpenginputan\b/gi, 'peng-<i>input</i>-an');
+
+  // 3. Imbuhan Indonesia + kata dasar asing (di-upload, meng-input, peng-input-an, dll.)
+  const prefixes = '(?:di|meng|men|mem|menge|peng|pem|pen|penge|ter|ber)';
+  const suffixes = '(?:kan|i|an|nya)';
+  const roots = Array.from(FOREIGN_WORDS).sort((a, b) => b.length - a.length).join('|');
+
+  const regNoStrip = new RegExp(`\\b(${prefixes})(${roots})(${suffixes})?\\b`, 'gi');
+  text = text.replace(regNoStrip, (m, p1, p2, p3) => p3 ? `${p1}-<i>${p2}</i>-${p3}` : `${p1}-<i>${p2}</i>`);
+
+  const regStrip = new RegExp(`\\b(${prefixes})[\\s\\-]+(${roots})(?:[\\s\\-]+(${suffixes}))?\\b`, 'gi');
+  text = text.replace(regStrip, (m, p1, p2, p3) => p3 ? `${p1}-<i>${p2}</i>-${p3}` : `${p1}-<i>${p2}</i>`);
+
+  // 4. Frasa asing multi-word (User Acceptance Test, single sign-on, joint audit, dll.)
+  for (const phrase of FOREIGN_PHRASES) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const reg = new RegExp(`\\b${escaped}\\b`, 'gi');
+    text = text.replace(reg, (m) => `<i>${m}</i>`);
+  }
+
+  // 5. Kata asing tunggal di luar tag <i>
+  function replWord(word) {
+    const low = word.toLowerCase();
+    // Akronim all-caps 2 huruf atau lebih (UAT, SIT, OJK, ARO, APOLO, PMV) tetap tegak
+    if (word === word.toUpperCase() && word.length >= 2 && /^[A-Z0-9]+$/.test(word)) {
+      return word;
+    }
+    // Kata stopwords Indonesia tetap tegak
+    if (ID_STOPWORDS.has(low)) {
+      return word;
+    }
+    // Istilah asing dicetak miring
+    if (FOREIGN_WORDS.has(low)) {
+      return `<i>${word}</i>`;
+    }
+    return word;
+  }
+
+  const parts = text.split(/(<[^>]+>)/);
+  let insideI = false;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.toLowerCase() === '<i>') {
+      insideI = true;
+    } else if (p.toLowerCase() === '</i>') {
+      insideI = false;
+    } else if (!insideI && !p.startsWith('<')) {
+      parts[i] = p.replace(/\b[a-zA-Z0-9_\-]+\b/g, replWord);
+    }
+  }
+
+  let res = parts.join('');
+  res = res.replace(/<i>\s*<i>/gi, '<i>').replace(/<\/i>\s*<\/i>/gi, '</i>');
+  return res;
+}
+
+/**
+ * Memecah paragraph runs menjadi sub-runs terstruktur { text, bold, italic }
+ * berdasarkan hasil pemformatan PUEBI dan tag <i> istilah asing.
+ */
+function applyPuebiAndForeignFormatting(paragraphs) {
+  if (!paragraphs || !paragraphs.length) return;
+
+  for (const p of paragraphs) {
+    if (!p.runs || !p.runs.length) continue;
+
+    const newRuns = [];
+    for (const r of p.runs) {
+      if (r.italic || !r.text || !r.text.trim()) {
+        newRuns.push(r);
+        continue;
+      }
+
+      const formatted = formatPuebiAndForeignText(r.text);
+
+      if (!formatted.includes('<i>')) {
+        newRuns.push({
+          text: formatted,
+          bold: r.bold || false,
+          italic: r.italic || false
+        });
+        continue;
+      }
+
+      const subParts = formatted.split(/(<\/?i>)/i);
+      let isItalic = false;
+      for (const part of subParts) {
+        if (part.toLowerCase() === '<i>') {
+          isItalic = true;
+        } else if (part.toLowerCase() === '</i>') {
+          isItalic = false;
+        } else if (part.length > 0) {
+          newRuns.push({
+            text: part,
+            bold: r.bold || false,
+            italic: isItalic
+          });
+        }
+      }
+    }
+    p.runs = newRuns;
+  }
 }
 
 // ---------------------------------------------------------------------------
