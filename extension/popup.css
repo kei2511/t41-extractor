@@ -299,6 +299,12 @@ body {
   padding-left: 44px;
 }
 
+.rich-editor .p-item.is-category {
+  font-weight: 600;
+  margin-top: 6px;
+  margin-bottom: 2px;
+}
+
 .source-badge {
   display: inline-flex;
   align-items: center;

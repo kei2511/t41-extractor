@@ -148,7 +148,12 @@ function getParagraphsFromEditor() {
       if (level === 0 && (/^[a-zA-Z][\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText))) {
         level = 1;
       }
-      paragraphs.push({ runs, level });
+      const isCategory = (el.classList && el.classList.contains('is-category')) ||
+        /^3\.[12]\./.test(fullText) ||
+        /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+        (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
+
+      paragraphs.push({ runs, level, isCategory });
     }
   }
 
@@ -159,9 +164,11 @@ function getParagraphsFromEditor() {
       const trimmed = line.trim();
       if (!trimmed) continue;
       const isSub = /^[a-zA-Z][\.\)]\s+/.test(trimmed) || line.startsWith('   ') || line.startsWith('\t');
+      const isCat = /^3\.[12]\./.test(trimmed) || /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(trimmed) || (trimmed.endsWith(':') && trimmed.split(' ').length <= 3);
       paragraphs.push({
         runs: [{ text: trimmed, bold: false, italic: false }],
-        level: isSub ? 1 : 0
+        level: isSub ? 1 : 0,
+        isCategory: isCat
       });
     }
   }
@@ -189,7 +196,8 @@ function renderParagraphsToEditor(paragraphs) {
     }
 
     const levelClass = level > 0 ? ` level-${level}` : '';
-    html += `<div class="p-item${levelClass}">${pHtml || '<br>'}</div>`;
+    const isCategoryClass = pData.isCategory ? ' is-category' : '';
+    html += `<div class="p-item${levelClass}${isCategoryClass}">${pHtml || '<br>'}</div>`;
   }
   resultEditor.innerHTML = html;
 }
@@ -1373,35 +1381,178 @@ function applyPuebiAndForeignFormatting(paragraphs) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. COPY TO CLIPBOARD (Rich Text HTML with Indents + Plain Text Fallback)
+// 3. COPY TO CLIPBOARD (Native Word Auto-List HTML + Plain Text Fallback)
 // ---------------------------------------------------------------------------
+
+/**
+ * Menghapus prefix penomoran/huruf manual (misal: "1. ", "• 1. ", "a. ", "- ") dari runs
+ * agar penomoran di-handle resmi oleh Word Auto-List tanpa double numbering.
+ */
+function stripLeadingPrefixFromRuns(runs) {
+  if (!runs || runs.length === 0) return { runs: [], prefix: '' };
+  const cloned = runs.map(r => ({ ...r }));
+  const fullText = cloned.map(r => r.text).join('');
+
+  const prefixRegex = /^(\s*(?:[•\-\*]\s*)?(?:\d+|[a-zA-Z]|\([a-zA-Z0-9]+\))[\.\)]\s*|\s*[•\-\*]\s+)/;
+  const m = fullText.match(prefixRegex);
+  if (!m) {
+    return { runs: cloned, prefix: '' };
+  }
+
+  const prefixLen = m[0].length;
+  const prefixStr = m[0];
+  let charsToRemove = prefixLen;
+
+  for (let i = 0; i < cloned.length && charsToRemove > 0; i++) {
+    const r = cloned[i];
+    if (r.text.length <= charsToRemove) {
+      charsToRemove -= r.text.length;
+      r.text = '';
+    } else {
+      r.text = r.text.substring(charsToRemove);
+      charsToRemove = 0;
+    }
+  }
+
+  const cleanRuns = cloned.filter(r => r.text.length > 0);
+  return { runs: cleanRuns, prefix: prefixStr };
+}
+
+/**
+ * Render runs ke HTML dengan tag <b> dan <i>
+ */
+function renderRunsToHtml(runs) {
+  let html = '';
+  for (const r of runs) {
+    let t = escapeHtml(r.text);
+    if (r.bold && r.italic) t = `<b><i>${t}</i></b>`;
+    else if (r.bold) t = `<b>${t}</b>`;
+    else if (r.italic) t = `<i>${t}</i>`;
+    html += t;
+  }
+  return html;
+}
+
+/**
+ * Mengubah paragraf menjadi struktur Native Word Auto-List (<ol>, <li>, <ol type="a">)
+ * lengkap dengan font Bookman Old Style 10pt dan hanging indent resmi Word.
+ */
+function convertParagraphsToNativeWordHtml(paragraphs) {
+  if (!paragraphs || paragraphs.length === 0) return '';
+
+  let html = '<div style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15;">\n';
+
+  let inOl = false;
+  let inSubOl = false;
+
+  function closeSubOl() {
+    if (inSubOl) {
+      html += '    </ol>\n  </li>\n';
+      inSubOl = false;
+    }
+  }
+
+  function closeOl() {
+    closeSubOl();
+    if (inOl) {
+      html += '</ol>\n';
+      inOl = false;
+    }
+  }
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const p = paragraphs[i];
+    const fullText = (p.runs || []).map(r => r.text).join('').trim();
+    if (!fullText) continue;
+
+    // 1. Judul Bagian Utama (misal: "3.1. Fungsi-fungsi yang diuji" atau "3.2. ...")
+    if (p.isCategory && /^3\.[12]\./.test(fullText)) {
+      closeOl();
+      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; font-weight: bold; margin: 6px 0 2px 0;">${renderRunsToHtml(p.runs)}</p>\n`;
+      continue;
+    }
+
+    // 2. Header Kategori tanpa nomor (misal: "Input:", "Proses:", "Output:")
+    const isCategoryHeader = p.isCategory ||
+      /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+      (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
+
+    if (isCategoryHeader && !/^\d+\./.test(fullText)) {
+      closeOl();
+      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; font-weight: bold; margin: 4px 0 2px 0;">${renderRunsToHtml(p.runs)}</p>\n`;
+      continue;
+    }
+
+    // 3. Item Poin 3.2 dengan tanda strip / dash (hanging indent rapi Word)
+    const isDashItem = /^[•\-\*]\s+/.test(fullText) && (p.level === 0 || /^3\.2/i.test(fullText));
+    if (isDashItem && !/^[•\-\*]\s*\d+[\.\)]/.test(fullText) && !/^[•\-\*]\s*[a-zA-Z][\.\)]/.test(fullText)) {
+      closeOl();
+      const stripped = stripLeadingPrefixFromRuns(p.runs);
+      const symbol = fullText.startsWith('•') ? '•' : '-';
+      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0; margin-left: 18pt; text-indent: -18pt;">${symbol} &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
+      continue;
+    }
+
+    // 4. Deteksi Level: Sub-poin (a., b., c.) vs Poin Utama (1., 2., 3.)
+    const hasNumberPrefix = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(fullText);
+    const hasLetterPrefix = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
+
+    const isSubLetter = hasLetterPrefix || (p.level >= 1 && !hasNumberPrefix && !isCategoryHeader);
+    const isNumberedItem = hasNumberPrefix || (!isSubLetter && !isCategoryHeader && p.level === 0);
+
+    if (isSubLetter) {
+      // Sub-poin lettered (a., b., c.)
+      if (!inOl) {
+        html += '<ol style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 24px;">\n';
+        inOl = true;
+      }
+      if (!inSubOl) {
+        html += '    <ol type="a" style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 24px;">\n';
+        inSubOl = true;
+      }
+      const stripped = stripLeadingPrefixFromRuns(p.runs);
+      html += `      <li style="font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+    } else if (isNumberedItem) {
+      // Poin utama nomor (1., 2., 3.)
+      closeSubOl();
+      if (!inOl) {
+        html += '<ol style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 24px;">\n';
+        inOl = true;
+      }
+      const stripped = stripLeadingPrefixFromRuns(p.runs);
+
+      // Cek apakah paragraf berikutnya adalah sub-poin dari item ini
+      const nextP = paragraphs[i + 1];
+      const nextFullText = nextP ? (nextP.runs || []).map(r => r.text).join('').trim() : '';
+      const nextHasLetter = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(nextFullText);
+      const nextHasNumber = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(nextFullText);
+      const nextIsSub = nextP && (nextHasLetter || (nextP.level >= 1 && !nextHasNumber && !nextP.isCategory));
+
+      if (nextIsSub) {
+        // Biarkan <li> tetap terbuka untuk menampung nested <ol type="a">
+        html += `  <li style="font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}\n`;
+      } else {
+        html += `  <li style="font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+      }
+    } else {
+      // Paragraf biasa di luar list
+      closeOl();
+      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0;">${renderRunsToHtml(p.runs)}</p>\n`;
+    }
+  }
+
+  closeOl();
+  html += '</div>';
+  return html;
+}
+
 btnCopy.addEventListener('click', async () => {
   const plainText = getEditorPlainText().trim();
   if (!plainText) return;
 
-  // Generate clean HTML with inline styling for clipboard so Microsoft Word and Google Docs render font & indents
+  // Generate clean Native Word Auto-List HTML
   const paragraphs = getParagraphsFromEditor();
-  let exportHtml = '<div style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15;">';
-  for (const pItem of paragraphs) {
-    const runs = pItem.runs || pItem;
-    const level = typeof pItem.level !== 'undefined' ? pItem.level : 0;
-    const indentPx = level === 1 ? '24px' : (level >= 2 ? '48px' : '0px');
-
-    let rowHtml = '';
-    for (const r of runs) {
-      let t = escapeHtml(r.text);
-      if (r.bold && r.italic) t = `<b><i>${t}</i></b>`;
-      else if (r.bold) t = `<b>${t}</b>`;
-      else if (r.italic) t = `<i>${t}</i>`;
-      rowHtml += t;
-    }
-
-    const styleAttr = indentPx !== '0px'
-      ? ` style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; margin-left: ${indentPx}; margin-bottom: 2px;"`
-      : ' style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; margin-bottom: 2px;"';
-    exportHtml += `<div${styleAttr}>${rowHtml || '&nbsp;'}</div>`;
-  }
-  exportHtml += '</div>';
+  const exportHtml = convertParagraphsToNativeWordHtml(paragraphs);
 
   try {
     if (navigator.clipboard && navigator.clipboard.write) {
@@ -1413,7 +1564,7 @@ btnCopy.addEventListener('click', async () => {
           'text/plain': blobText
         })
       ]);
-      showToast("Tersalin ke Clipboard dengan Format Menjorok! Siap dipaste ke Word ✔");
+      showToast("Tersalin ke Clipboard sebagai Native Word Auto-List! Siap dipaste ke Word ✔");
       return;
     }
   } catch (err) {

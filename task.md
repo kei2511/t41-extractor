@@ -25,12 +25,13 @@ Daftar urutan revisi yang dieksekusi bertahap (Alur Efisien: Data -> Teks -> Out
   - Terintegrasi penuh pada Python OpenXML Engine, Web Popup UI, Chrome Extension, dan fungsi Copy with Formatting (HTML/Word).
   - Status: Selesai diimplementasikan dan diverifikasi pada PDF & DOCX.
 
-- [ ] **Step 4 (Eks Task 2): Penyempurnaan "Copy with Formatting" (Konversi ke Native Word Auto-List)**
-  - Mengubah struktur clipboard HTML menjadi nested list standar Word (`<ol type="1">`, `<ol type="a">`, `<li>`).
-  - Menghilangkan prefix string nomor/huruf manual (misal `1. `, `a. `) dari body teks agar penomoran di-handle resmi oleh Word.
+- [x] **Step 4 (Eks Task 2): Penyempurnaan "Copy with Formatting" (Konversi ke Native Word Auto-List)**
+  - Mengubah struktur clipboard HTML menjadi nested list standar Word (`<ol>`, `<ol type="a">`, `<li>`).
+  - Menghilangkan prefix string nomor/huruf manual (misal `1. `, `• 1. `, `a. `, `- `) dari body teks agar penomoran di-handle resmi oleh Word (menghindari double numbering).
   - Hasil di Word: baris kedua otomatis hanging indent rapi, terhubung ke toolbar Numbering Word, dan jika ditekan Enter otomatis melanjutkan nomor/huruf berikutnya.
-  - Fokus utama: Input PDF wajib menghasilkan struktur list ini.
-  - Status: Antrean berikutnya.
+  - Untuk Section 3.2: diformat dengan tanda strip (`- `) dan native hanging indent Word (`margin-left: 18pt; text-indent: -18pt;`).
+  - Diverifikasi langsung melalui Microsoft Word COM Object pada 3 tipe dokumen (Hierarki Poin, Kategori SIGAP, dan Flat SikapiUangmu).
+  - Status: Selesai diimplementasikan dan diverifikasi pada PDF & DOCX.
 
 - [ ] **Step 5 (Eks Task 5): Format Hasil Ekspor Berupa File PDF & Rich Text Clipboard Paripurna**
   - Ekspor PDF (Opsi B): Menghasilkan dokumen Laporan T.4.2 utuh hasil injeksi dalam format PDF.
@@ -38,4 +39,4 @@ Daftar urutan revisi yang dieksekusi bertahap (Alur Efisien: Data -> Teks -> Out
   - Status: Antrean final.
 
 ---
-*Status: Step 3 selesai & terverifikasi. Siap lanjut ke Step 4 (Penyempurnaan "Copy with Formatting" ke Native Word Auto-List).*
+*Status: Step 4 selesai & terverifikasi. Siap lanjut ke Step 5 (Format Hasil Ekspor Laporan T.4.2 ke File PDF & Clipboard Paripurna).*
