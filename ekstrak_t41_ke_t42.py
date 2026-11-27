@@ -262,7 +262,7 @@ def parse_scope_from_tokens(tokens):
         if cleaned_text and not cleaned_text.startswith('1.1.'):
             polished_items.append(cleaned_text)
 
-    return polished_items
+    return standardize_punctuation_items(polished_items)
 
 def to_letters(num):
     s = ''
@@ -452,7 +452,70 @@ def extract_scope_from_docx(docx_path):
 
         extracted.append(clean_t)
 
-    return extracted if extracted else all_p
+    result_items = extracted if extracted else all_p
+    return standardize_punctuation_items(result_items)
+
+def standardize_punctuation_items(items):
+    """
+    Menstandarkan tanda baca akhir per grup sub-poin:
+    - Poin 1 s.d. sebelum kedua terakhir -> ';'
+    - Poin kedua dari terakhir -> '; dan'
+    - Poin terakhir -> '.'
+    """
+    if not items:
+        return items
+
+    groups = []
+    current_group = []
+
+    for item in items:
+        t = item.strip()
+        # Deteksi apakah item adalah header kategori (misal: 'Input:', '1. Fungsi Input', 'Proses:', 'Output:')
+        # Bukan item poin biasa yang diawali nomor seperti '1. Input data...'
+        is_category_title = bool(
+            re.match(r'^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$', t, re.IGNORECASE) or
+            re.match(r'^\d+\.\s+(Fungsi\s+)(Input|Proses|Output|General|Fitur):?$', t, re.IGNORECASE) or
+            (t.endswith(':') and len(t.split()) <= 3 and not re.match(r'^\d+\.', t))
+        )
+
+        if is_category_title:
+            if current_group:
+                groups.append(current_group)
+                current_group = []
+            groups.append([item])  # Header disimpan sebagai grup khusus (tidak diubah tanda bacanya)
+        else:
+            current_group.append(item)
+
+    if current_group:
+        groups.append(current_group)
+
+    final_items = []
+    for g in groups:
+        # Jika grup berupa header, biarkan apa adanya
+        if len(g) == 1:
+            first = g[0].strip()
+            if first.endswith(':') or re.match(r'^\d+\.\s+(Fungsi\s+)?(Input|Proses|Output)', first, re.IGNORECASE):
+                final_items.append(g[0])
+                continue
+
+        l = len(g)
+        for idx, it in enumerate(g):
+            t = it.rstrip()
+            # Bersihkan tanda baca lama dan kata 'dan' di akhir kalimat
+            t = re.sub(r'\s+(dan|serta)$', '', t, flags=re.IGNORECASE)
+            t = re.sub(r'[;.,:!\s]+$', '', t)
+
+            if l == 1:
+                t += '.'
+            elif idx < l - 2:
+                t += ';'
+            elif idx == l - 2:
+                t += '; dan'
+            else:
+                t += '.'
+            final_items.append(t)
+
+    return final_items
 
 def inject_to_t42_docx(docx_path, scope_items):
     """

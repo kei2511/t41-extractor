@@ -673,7 +673,9 @@ async function extractScopeFromDocx(arrayBuffer) {
     extracted.push({ runs: item.runs, level: item.level || 0 });
   }
 
-  return extracted.length > 0 ? extracted : allDocParagraphs.map(p => ({ runs: p.runs, level: p.level || 0 }));
+  const finalDocxParagraphs = extracted.length > 0 ? extracted : allDocParagraphs.map(p => ({ runs: p.runs, level: p.level || 0 }));
+  applyStandardizedPunctuation(finalDocxParagraphs);
+  return finalDocxParagraphs;
 }
 
 // ---------------------------------------------------------------------------
@@ -872,26 +874,90 @@ function parseScopeTokensRich(tokens) {
     }
   }
 
-  // Pass kedua: jika ada pola kategori (Input/Proses/Output) lalu di bawahnya ada nomor (1. 2. 3.),
-  // buat nomor di bawah kategori ikut menjorok jika dokumen bertipe hierarkis kategori -> nomor
-  let insideCategory = false;
+  // Pass ketiga (Task 1): Standarisasi tanda baca akhir pada setiap grup sub-poin
+  // - Poin awal s.d. sebelum kedua terakhir: diakhiri titik koma (";")
+  // - Poin kedua dari terakhir: diakhiri titik koma dan kata dan ("; dan")
+  // - Poin terakhir: diakhiri tanda titik (".")
+  applyStandardizedPunctuation(paragraphs);
+
+  return paragraphs;
+}
+
+/**
+ * Menerapkan standarisasi tanda baca akhir poin (; dan .) sesuai kaidah laporan T.4.2
+ */
+function applyStandardizedPunctuation(paragraphs) {
+  // Identifikasi kelompok-kelompok sub-poin yang berada di bawah poin utama atau kategori
+  let currentGroup = [];
+  const groups = [];
+
   for (let i = 0; i < paragraphs.length; i++) {
     const p = paragraphs[i];
-    const fullText = p.runs.map(r => r.text).join('').trim();
-    if (p.isCategory) {
-      insideCategory = true;
-      p.level = 0;
-    } else if (insideCategory) {
-      if (/^\d+\.\s+(Fungsi\s+)?(Input|Proses|Output)/i.test(fullText)) {
-        insideCategory = true;
-        p.level = 0;
-      } else if (/^[a-zA-Z][\.\)]\s+/.test(fullText)) {
-        p.level = 1;
+    const fullText = (p.runs || []).map(r => r.text).join('').trim();
+    const isHeader = p.isCategory ||
+      /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+      /^\d+\.\s+(Fungsi\s+)(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+      (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
+
+    if (isHeader) {
+      if (currentGroup.length > 0) {
+        groups.push(currentGroup);
+        currentGroup = [];
+      }
+    } else {
+      currentGroup.push(p);
+    }
+  }
+  if (currentGroup.length > 0) {
+    groups.push(currentGroup);
+  }
+
+  // Terapkan tanda baca pada setiap grup sub-poin
+  for (const group of groups) {
+    const len = group.length;
+    if (len === 1) {
+      // Jika hanya ada 1 poin saja dalam grup, akhiri dengan titik
+      formatParagraphEnding(group[0], '.');
+    } else if (len >= 2) {
+      for (let idx = 0; idx < len; idx++) {
+        const item = group[idx];
+        if (idx < len - 2) {
+          // Poin ke-1 s.d. sebelum kedua terakhir -> akhiri ';'
+          formatParagraphEnding(item, ';');
+        } else if (idx === len - 2) {
+          // Poin kedua dari terakhir -> akhiri '; dan'
+          formatParagraphEnding(item, '; dan');
+        } else if (idx === len - 1) {
+          // Poin terakhir -> akhiri '.'
+          formatParagraphEnding(item, '.');
+        }
       }
     }
   }
+}
 
-  return paragraphs;
+/**
+ * Membersihkan tanda baca lama di ujung run terakhir dan menambahkan suffix yang baru
+ */
+function formatParagraphEnding(paragraph, suffix) {
+  if (!paragraph || !paragraph.runs || paragraph.runs.length === 0) return;
+
+  // Cari run paling terakhir yang berisi teks bukan spasi kosong
+  let lastRun = null;
+  for (let i = paragraph.runs.length - 1; i >= 0; i--) {
+    if (paragraph.runs[i].text && paragraph.runs[i].text.trim().length > 0) {
+      lastRun = paragraph.runs[i];
+      break;
+    }
+  }
+  if (!lastRun) return;
+
+  // Hapus tanda baca lama di akhir: titik, koma, titik koma, dan kata "dan" yang menempel di ujung
+  let t = lastRun.text.trimEnd();
+  t = t.replace(/\s+(dan|serta)$/i, ''); // Hapus kata "dan" lama jika ada
+  t = t.replace(/[;.,:!\s]+$/, '');     // Hapus tanda baca lama
+
+  lastRun.text = t + suffix;
 }
 
 // ---------------------------------------------------------------------------
