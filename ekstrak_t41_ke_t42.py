@@ -264,6 +264,76 @@ def parse_scope_from_tokens(tokens):
 
     return standardize_punctuation_items(polished_items)
 
+DEFAULT_T42_ITEMS_32 = [
+    "Fungsi existing yang tidak terdampak tidak diuji",
+    "Validitas data akan diuji pada User Acceptance Test (UAT)"
+]
+
+def parse_scope_1_2_from_tokens(tokens):
+    """
+    Mengekstrak subbab 1.2 (Fungsi-fungsi yang tidak diuji) dari tokens PDF
+    dan menggabungkannya dengan teks default bawaan T.4.2 tanpa pembatas/pemisah buatan.
+    """
+    start_idx = -1
+    for i in range(len(tokens)):
+        t = tokens[i].strip()
+        if re.search(r'(^|\b)1\.2\.?', t) or re.search(r'Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji', t, re.IGNORECASE):
+            start_idx = i
+            break
+
+    t41_items = []
+    if start_idx != -1:
+        content_start = -1
+        for i in range(start_idx, min(len(tokens), start_idx + 15)):
+            t = tokens[i].strip()
+            if any(w in t.lower() for w in ['1.2', 'fungsi', 'tidak', 'diuji', 'uji']) or t in ['-', '–', '—', ':']:
+                continue
+            content_start = i
+            break
+
+        if content_start != -1:
+            content_end = len(tokens)
+            for j in range(content_start, len(tokens)):
+                t = tokens[j].strip()
+                if re.match(r'^[2-9]\.\s+(Aspek|Lingkungan|Tugas|Jadwal)', t, re.IGNORECASE):
+                    content_end = j
+                    break
+                if t in ['2', '2.', '3', '3.']:
+                    combined_ahead = ' '.join(tokens[j:min(len(tokens), j+4)]).lower()
+                    if 'aspek' in combined_ahead or 'pendukung' in combined_ahead:
+                        content_end = j
+                        break
+
+            raw = tokens[content_start:content_end]
+            filtered = []
+            for tok in raw:
+                clean = tok.strip()
+                if re.match(r'^T\.4\.\d+$', clean) or re.match(r'^\d+$', clean):
+                    continue
+                filtered.append(clean)
+
+            full_str = ' '.join(filtered).strip()
+            full_str = full_str.replace(r'\(', '(').replace(r'\)', ')').replace(r'\,', ',').replace(r'\.', '.')
+            if full_str and full_str.lower() not in ['-', '–', '—', 'tidak ada', 'nihil', '- -']:
+                for line in full_str.splitlines():
+                    clean_line = line.strip()
+                    if clean_line:
+                        clean_line = re.sub(r'^[•\-\*]\s+', '', clean_line)
+                        if clean_line and clean_line not in ['-', '–', '—']:
+                            t41_items.append(clean_line)
+                if not t41_items and full_str:
+                    t41_items.append(re.sub(r'^[•\-\*]\s+', '', full_str))
+
+    cleaned_t41 = []
+    for it in t41_items:
+        c = re.sub(r'^[•\-\*]\s+', '', it.strip())
+        if c and c.lower() not in ['-', '–', '—', 'tidak ada', 'nihil']:
+            cleaned_t41.append(c)
+
+    all_32 = cleaned_t41 + DEFAULT_T42_ITEMS_32
+    punctuated_32 = standardize_punctuation_items(all_32)
+    return ['- ' + it for it in punctuated_32]
+
 def to_letters(num):
     s = ''
     while num > 0:
@@ -452,8 +522,55 @@ def extract_scope_from_docx(docx_path):
 
         extracted.append(clean_t)
 
-    result_items = extracted if extracted else all_p
-    return standardize_punctuation_items(result_items)
+    result_items_31 = extracted if extracted else all_p
+    items_31 = standardize_punctuation_items(result_items_31)
+    items_32 = extract_scope_1_2_from_docx_paragraphs(all_p)
+    return items_31, items_32
+
+def extract_scope_1_2_from_docx_paragraphs(all_p):
+    """
+    Mengekstrak subbab 1.2 (Fungsi-fungsi yang tidak diuji) dari DOCX
+    dan menggabungkan dengan teks default T.4.2.
+    """
+    start_idx = -1
+    for i, t in enumerate(all_p):
+        if re.search(r'Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji', t, re.IGNORECASE) or re.search(r'(^|\b)1\.2\.?', t):
+            start_idx = i
+            break
+
+    t41_items = []
+    if start_idx != -1:
+        has_started = False
+        for t in all_p[start_idx:]:
+            clean_t = t.strip()
+            if not clean_t:
+                continue
+            if has_started and (
+                re.search(r'^[2-9]\.\s+(Aspek|Lingkungan|Tugas|Hasil|Jadwal)', clean_t, re.IGNORECASE) or
+                re.search(r'(^|\b)[2-9]\.1\.?', clean_t)
+            ):
+                break
+
+            if re.search(r'Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji', clean_t, re.IGNORECASE) or \
+               re.search(r'(^|\b)\d+\.2\.?\s*(Ruang\s+Lingkup)?$', clean_t, re.IGNORECASE):
+                continue
+
+            if not has_started:
+                if re.search(r'sebagai\s+berikut\s*:?$', clean_t, re.IGNORECASE) or \
+                   re.search(r'adalah\s*:?$', clean_t, re.IGNORECASE):
+                    continue
+            has_started = True
+
+            if re.match(r'^T\.4\.\d+$', clean_t):
+                continue
+
+            c = re.sub(r'^[•\-\*]\s+', '', clean_t)
+            if c and c.lower() not in ['-', '–', '—', 'tidak ada', 'nihil']:
+                t41_items.append(c)
+
+    all_32 = t41_items + DEFAULT_T42_ITEMS_32
+    punctuated_32 = standardize_punctuation_items(all_32)
+    return ['- ' + it for it in punctuated_32]
 
 def standardize_punctuation_items(items):
     """
@@ -517,11 +634,56 @@ def standardize_punctuation_items(items):
 
     return final_items
 
-def inject_to_t42_docx(docx_path, scope_items):
+def populate_cell_paragraphs(target_cell, items, ns):
+    """Mengisi cell tabel Word dengan paragraf rapi Bookman Old Style 10pt."""
+    tcPr = target_cell.find(f"{{{ns['w']}}}tcPr")
+    target_cell.clear()
+    if tcPr is not None:
+        target_cell.append(tcPr)
+
+    for line in items:
+        p = ET.Element(f"{{{ns['w']}}}p")
+        pPr = ET.SubElement(p, f"{{{ns['w']}}}pPr")
+        pStyle = ET.SubElement(pPr, f"{{{ns['w']}}}pStyle")
+        pStyle.set(f"{{{ns['w']}}}val", "TableParagraph")
+
+        # Tambahkan indentasi menjorok jika baris adalah sub-poin
+        clean_l = line.strip()
+        is_sub = bool(re.match(r'^[a-zA-Z][\.\)]\s+', clean_l) or re.match(r'^\([a-zA-Z0-9]+\)\s+', clean_l) or line.startswith('   '))
+        if is_sub:
+            ind = ET.SubElement(pPr, f"{{{ns['w']}}}ind")
+            ind.set(f"{{{ns['w']}}}left", "400")
+
+        r = ET.SubElement(p, f"{{{ns['w']}}}r")
+        rPr = ET.SubElement(r, f"{{{ns['w']}}}rPr")
+
+        # Font: Bookman Old Style
+        rFonts = ET.SubElement(rPr, f"{{{ns['w']}}}rFonts")
+        rFonts.set(f"{{{ns['w']}}}ascii", "Bookman Old Style")
+        rFonts.set(f"{{{ns['w']}}}hAnsi", "Bookman Old Style")
+        rFonts.set(f"{{{ns['w']}}}cs", "Bookman Old Style")
+
+        # Size: 10 pt (sz val = 20, szCs val = 20)
+        sz = ET.SubElement(rPr, f"{{{ns['w']}}}sz")
+        sz.set(f"{{{ns['w']}}}val", "20")
+        szCs = ET.SubElement(rPr, f"{{{ns['w']}}}szCs")
+        szCs.set(f"{{{ns['w']}}}val", "20")
+
+        t = ET.SubElement(r, f"{{{ns['w']}}}t")
+        t.text = clean_l
+        if clean_l.startswith(' ') or clean_l.endswith(' '):
+            t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+
+        target_cell.append(p)
+
+def inject_to_t42_docx(docx_path, scope_items_31, scope_items_32=None):
     """
-    Memasukkan hasil ekstraksi ke tabel target di dokumen T.4.2 Word (.docx)
+    Memasukkan hasil ekstraksi Poin 3.1 dan 3.2 ke tabel target di dokumen T.4.2 Word (.docx)
     menggunakan manipulasi OpenXML langsung (atau fallback PowerShell COM).
     """
+    if scope_items_32 is None and isinstance(scope_items_31, (list, tuple)) and len(scope_items_31) == 2 and isinstance(scope_items_31[0], list):
+        scope_items_31, scope_items_32 = scope_items_31
+
     try:
         # Gunakan manipulasi OpenXML murni (Cepat, OS-independent)
         with zipfile.ZipFile(docx_path, 'r') as zin:
@@ -532,60 +694,24 @@ def inject_to_t42_docx(docx_path, scope_items):
         ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
         ET.register_namespace('w', ns['w'])
 
-        target_cell = None
+        target_cell_31 = None
+        target_cell_32 = None
         for tbl in root.findall('.//w:tbl', ns):
             for row in tbl.findall('.//w:tr', ns):
                 cells = row.findall('.//w:tc', ns)
                 if len(cells) >= 2:
-                    c1_text = ''.join(cells[0].itertext())
-                    if 'Fungsi-fungsi yang diuji' in c1_text:
-                        target_cell = cells[1]
-                        break
-            if target_cell is not None:
-                break
+                    c1_text = ''.join(cells[0].itertext()).strip()
+                    if 'Fungsi-fungsi yang tidak diuji' in c1_text or 'tidak diuji' in c1_text.lower():
+                        target_cell_32 = cells[1]
+                    elif 'Fungsi-fungsi yang diuji' in c1_text or 'yang diuji' in c1_text.lower():
+                        target_cell_31 = cells[1]
 
-        if target_cell is not None:
-            # Simpan tcPr jika ada
-            tcPr = target_cell.find('w:tcPr', ns)
-            target_cell.clear()
-            if tcPr is not None:
-                target_cell.append(tcPr)
+        if target_cell_31 is not None and scope_items_31:
+            populate_cell_paragraphs(target_cell_31, scope_items_31, ns)
+        if target_cell_32 is not None and scope_items_32:
+            populate_cell_paragraphs(target_cell_32, scope_items_32, ns)
 
-            for line in scope_items:
-                p = ET.Element(f"{{{ns['w']}}}p")
-                pPr = ET.SubElement(p, f"{{{ns['w']}}}pPr")
-                pStyle = ET.SubElement(pPr, f"{{{ns['w']}}}pStyle")
-                pStyle.set(f"{{{ns['w']}}}val", "TableParagraph")
-
-                # Tambahkan indentasi menjorok jika baris adalah sub-poin (misal 'a.', 'b.', atau diawali spasi)
-                clean_l = line.strip()
-                is_sub = bool(re.match(r'^[a-zA-Z][\.\)]\s+', clean_l) or re.match(r'^\([a-zA-Z0-9]+\)\s+', clean_l) or line.startswith('   '))
-                if is_sub:
-                    ind = ET.SubElement(pPr, f"{{{ns['w']}}}ind")
-                    ind.set(f"{{{ns['w']}}}left", "400")
-
-                r = ET.SubElement(p, f"{{{ns['w']}}}r")
-                rPr = ET.SubElement(r, f"{{{ns['w']}}}rPr")
-
-                # Font: Bookman Old Style
-                rFonts = ET.SubElement(rPr, f"{{{ns['w']}}}rFonts")
-                rFonts.set(f"{{{ns['w']}}}ascii", "Bookman Old Style")
-                rFonts.set(f"{{{ns['w']}}}hAnsi", "Bookman Old Style")
-                rFonts.set(f"{{{ns['w']}}}cs", "Bookman Old Style")
-
-                # Size: 10 pt (sz val = 20, szCs val = 20)
-                sz = ET.SubElement(rPr, f"{{{ns['w']}}}sz")
-                sz.set(f"{{{ns['w']}}}val", "20")
-                szCs = ET.SubElement(rPr, f"{{{ns['w']}}}szCs")
-                szCs.set(f"{{{ns['w']}}}val", "20")
-
-                t = ET.SubElement(r, f"{{{ns['w']}}}t")
-                t.text = clean_l
-                if clean_l.startswith(' ') or clean_l.endswith(' '):
-                    t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
-
-                target_cell.append(p)
-
+        if target_cell_31 is not None or target_cell_32 is not None:
             # Tulis ulang zip
             with zipfile.ZipFile(docx_path, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
                 for name, content in file_map.items():
@@ -594,7 +720,7 @@ def inject_to_t42_docx(docx_path, scope_items):
                     else:
                         zout.writestr(name, content)
 
-            return True, "Sukses mengupdate dokumen T.4.2 via OpenXML Engine"
+            return True, "Sukses mengupdate tabel 3.1 & 3.2 dokumen T.4.2 via OpenXML Engine"
     except Exception as e:
         print(f"[DEBUG] OpenXML direct inject error, falling back to COM: {e}")
 
@@ -602,14 +728,16 @@ def inject_to_t42_docx(docx_path, scope_items):
     abs_docx = os.path.abspath(docx_path)
     json_path = os.path.join(os.path.dirname(abs_docx), "_temp_scope_items.json")
     with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(scope_items, f, ensure_ascii=False, indent=2)
+        json.dump({'items_31': scope_items_31 or [], 'items_32': scope_items_32 or []}, f, ensure_ascii=False, indent=2)
 
     ps_script = f"""
 $ErrorActionPreference = 'Stop'
 $docxPath = "{abs_docx}"
 $jsonPath = "{json_path}"
 
-$items = Get-Content -Path $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$data = Get-Content -Path $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$items31 = $data.items_31
+$items32 = $data.items_32
 
 $w = New-Object -ComObject Word.Application
 $w.Visible = $false
@@ -617,33 +745,25 @@ $w.DisplayAlerts = 0
 
 try {{
     $doc = $w.Documents.Open($docxPath, $false, $false)
-    $targetCell = $null
     for ($t = 1; $t -le $doc.Tables.Count; $t++) {{
         $table = $doc.Tables.Item($t)
         for ($r = 1; $r -le $table.Rows.Count; $r++) {{
             try {{
                 $cellText = $table.Cell($r, 1).Range.Text
-                if ($cellText -match "Fungsi-fungsi yang diuji") {{
-                    $targetCell = $table.Cell($r, 2)
-                    break
+                if ($cellText -match "tidak diuji" -and $items32.Count -gt 0) {{
+                    $c = $table.Cell($r, 2)
+                    $c.Range.Text = ($items32 -join "`r")
+                    $c.Range.Font.Name = "Bookman Old Style"
+                    $c.Range.Font.Size = 10
+                }} elseif ($cellText -match "Fungsi-fungsi yang diuji" -and $items31.Count -gt 0) {{
+                    $c = $table.Cell($r, 2)
+                    $c.Range.Text = ($items31 -join "`r")
+                    $c.Range.Font.Name = "Bookman Old Style"
+                    $c.Range.Font.Size = 10
                 }}
             }} catch {{}}
         }}
-        if ($targetCell -ne $null) {{ break }}
     }}
-
-    if ($targetCell -eq $null) {{
-        throw "Tidak menemukan sel 'Fungsi-fungsi yang diuji' pada tabel dokumen T.4.2"
-    }}
-
-    $plainText = $items -join "`r"
-    $targetCell.Range.Text = $plainText
-    $targetCell.Range.Font.Name = "Bookman Old Style"
-    $targetCell.Range.Font.Size = 10
-    $targetCell.Range.Bold = $false
-    $targetCell.Range.ParagraphFormat.LeftIndent = 0
-    $targetCell.Range.ParagraphFormat.SpaceBefore = 0
-    $targetCell.Range.ParagraphFormat.SpaceAfter = 2
 
     $doc.Save()
     Write-Host "BERHASIL_UPDATE"
@@ -664,7 +784,7 @@ try {{
             timeout=60
         )
         if "BERHASIL_UPDATE" in proc.stdout:
-            return True, "Sukses mengupdate dokumen T.4.2"
+            return True, "Sukses mengupdate tabel 3.1 & 3.2 dokumen T.4.2 via Word COM"
         else:
             return False, f"PowerShell Error: {proc.stderr or proc.stdout}"
     finally:
@@ -673,14 +793,23 @@ try {{
         if os.path.exists(ps_file):
             os.remove(ps_file)
 
-def export_to_standalone_docx(output_path, source_name, items):
+def export_to_standalone_docx(output_path, source_name, items_31, items_32=None):
     """
-    Membuat file Word DOCX mandiri baru.
+    Membuat file Word DOCX mandiri baru berisi Poin 3.1 dan Poin 3.2.
     """
+    if items_32 is None and isinstance(items_31, (list, tuple)) and len(items_31) == 2 and isinstance(items_31[0], list):
+        items_31, items_32 = items_31
+
+    all_lines = ["3.1. Fungsi-fungsi yang diuji:"]
+    all_lines.extend(items_31 or [])
+    all_lines.append("")
+    all_lines.append("3.2. Fungsi-fungsi yang tidak diuji:")
+    all_lines.extend(items_32 or [])
+
     abs_out = os.path.abspath(output_path)
     json_path = os.path.join(os.path.dirname(abs_out), "_temp_export_items.json")
     with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump({'source': source_name, 'items': items}, f, ensure_ascii=False, indent=2)
+        json.dump({'source': source_name, 'items': all_lines}, f, ensure_ascii=False, indent=2)
 
     ps_script = f"""
 $ErrorActionPreference = 'Stop'
@@ -688,7 +817,6 @@ $outputPath = "{abs_out}"
 $jsonPath = "{json_path}"
 
 $data = Get-Content -Path $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$source = $data.source
 $items = $data.items
 
 $w = New-Object -ComObject Word.Application
@@ -750,14 +878,12 @@ def main():
     # Auto-detect file T.4.1 (Utamakan DOCX jika ada, lalu PDF)
     t41_file = args.t41
     if not t41_file:
-        # Cek docx terlebih dahulu (abaikan lock file Word ~$ dan file hasil ekspor)
         for f in os.listdir(curr_dir):
             if f.startswith("~$") or f.startswith("."):
                 continue
             if ("t.4.1" in f.lower() or "t41" in f.lower()) and f.lower().endswith(".docx") and not f.startswith("Ruang_Lingkup_") and not f.endswith(".bak"):
                 t41_file = os.path.join(curr_dir, f)
                 break
-        # Jika tidak ada docx, cari PDF
         if not t41_file:
             for f in os.listdir(curr_dir):
                 if f.startswith("~$") or f.startswith("."):
@@ -787,19 +913,25 @@ def main():
     print(f"[INFO] Tipe Format    : {'DOCX (Akurasi Format 100%)' if is_docx else 'PDF (Ekstraksi Cerdas)'}")
 
     if is_docx:
-        items = extract_scope_from_docx(t41_file)
+        items_31, items_32 = extract_scope_from_docx(t41_file)
     else:
         tokens = extract_pdf_tokens(t41_file)
-        items = parse_scope_from_tokens(tokens)
+        items_31 = parse_scope_from_tokens(tokens)
+        items_32 = parse_scope_1_2_from_tokens(tokens)
 
-    print(f"\n[INFO] Berhasil mengekstrak {len(items)} item ruang lingkup:\n")
-    for it in items:
+    print(f"\n[INFO] Berhasil mengekstrak Ruang Lingkup Dokumen:")
+    print(f"\n=== 3.1. Fungsi-fungsi yang diuji ({len(items_31)} item) ===\n")
+    for it in items_31:
         if it.endswith(':') and not it[0].isdigit():
             print(f"\n  {it}")
         elif re.match(r'^[a-z]\.', it):
             print(f"      {it}")
         else:
             print(f"    • {it}")
+
+    print(f"\n=== 3.2. Fungsi-fungsi yang tidak diuji ({len(items_32)} item) ===\n")
+    for it in items_32:
+        print(f"    {it}")
 
     if args.preview_only:
         print("\n[INFO] Mode --preview-only aktif. Selesai.")
@@ -816,20 +948,24 @@ def main():
                 os.remove(export_docx)
             except Exception:
                 pass
-        exp_ok, exp_msg = export_to_standalone_docx(export_docx, os.path.basename(t41_file), items)
+        exp_ok, exp_msg = export_to_standalone_docx(export_docx, os.path.basename(t41_file), items_31, items_32)
         if exp_ok:
             print(f"[SUKSES] Dokumen export DOCX berhasil dibuat: {os.path.basename(export_docx)}")
         else:
             print(f"[WARNING] Gagal membuat export DOCX: {exp_msg}")
 
         with open(export_txt, 'w', encoding='utf-8') as f_txt:
-            for it in items:
+            f_txt.write("=== 3.1. Fungsi-fungsi yang diuji ===\n")
+            for it in items_31:
                 if it.endswith(':') and not it[0].isdigit():
                     f_txt.write(f"\n{it}\n")
                 elif re.match(r'^[a-z]\.', it):
                     f_txt.write(f"   {it}\n")
                 else:
                     f_txt.write(f"{it}\n")
+            f_txt.write("\n=== 3.2. Fungsi-fungsi yang tidak diuji ===\n")
+            for it in items_32:
+                f_txt.write(f"{it}\n")
         print(f"[SUKSES] Dokumen export TXT berhasil dibuat: {os.path.basename(export_txt)}")
 
     # JIKA ADA FILE T.4.2 -> Lakukan Inject langsung
@@ -840,7 +976,7 @@ def main():
             print(f"\n[INFO] Backup T.4.2 dibuat di: {os.path.basename(backup_file)}")
 
         print(f"\n[INFO] Memasukkan hasil ekstraksi ke T.4.2: {os.path.basename(t42_file)}...")
-        success, msg = inject_to_t42_docx(t42_file, items)
+        success, msg = inject_to_t42_docx(t42_file, items_31, items_32)
         if success:
             print(f"[SUKSES] {msg}")
         else:

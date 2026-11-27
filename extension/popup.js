@@ -23,12 +23,18 @@ const fileDocxInput = document.getElementById('file-docx');
 const docxFilenameLabel = document.getElementById('docx-filename');
 const btnInjectDocx = document.getElementById('btn-inject-docx');
 const toast = document.getElementById('toast');
+const tab31 = document.getElementById('tab-31');
+const tab32 = document.getElementById('tab-32');
+const tabAll = document.getElementById('tab-all');
 
 // Global State
 let currentInputFile = null;
 let currentFileType = null; // 'docx' or 'pdf'
 let currentDocxFile = null;
-let currentParagraphsData = []; // Array of paragraphs, each with runs [{text, bold, italic}]
+let currentScope31 = []; // Array of paragraphs for 3.1
+let currentScope32 = []; // Array of paragraphs for 3.2
+let currentActiveTab = '31'; // '31', '32', or 'all'
+let currentParagraphsData = []; // Backward compatibility
 
 // Storage polyfill (Web localStorage vs Chrome Extension Storage)
 const storage = {
@@ -197,43 +203,109 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+// Tab Management & Rendering
+function updateTabButtons() {
+  [tab31, tab32, tabAll].forEach(btn => btn && btn.classList.remove('active'));
+  if (currentActiveTab === '31' && tab31) tab31.classList.add('active');
+  else if (currentActiveTab === '32' && tab32) tab32.classList.add('active');
+  else if (currentActiveTab === 'all' && tabAll) tabAll.classList.add('active');
+}
+
+function saveEditorChangesToCurrentTab() {
+  const currentParagraphs = getParagraphsFromEditor();
+  if (currentActiveTab === '31') {
+    currentScope31 = currentParagraphs;
+  } else if (currentActiveTab === '32') {
+    currentScope32 = currentParagraphs;
+  }
+}
+
+function renderCurrentTab() {
+  if (currentActiveTab === '31') {
+    renderParagraphsToEditor(currentScope31);
+  } else if (currentActiveTab === '32') {
+    renderParagraphsToEditor(currentScope32);
+  } else if (currentActiveTab === 'all') {
+    const combined = [
+      { runs: [{ text: '3.1. Fungsi-fungsi yang diuji', bold: true, italic: false }], level: 0, isCategory: true },
+      ...currentScope31,
+      { runs: [{ text: '3.2. Fungsi-fungsi yang tidak diuji', bold: true, italic: false }], level: 0, isCategory: true },
+      ...currentScope32
+    ];
+    renderParagraphsToEditor(combined);
+  }
+  updateItemCountDisplay();
+}
+
+function updateItemCountDisplay() {
+  const c31 = currentScope31.length;
+  const c32 = currentScope32.length;
+  if (c31 === 0 && c32 === 0) {
+    itemCountBadge.textContent = '0 item';
+  } else if (currentActiveTab === '31') {
+    itemCountBadge.textContent = `3.1: ${c31} item`;
+  } else if (currentActiveTab === '32') {
+    itemCountBadge.textContent = `3.2: ${c32} item`;
+  } else {
+    itemCountBadge.textContent = `3.1: ${c31} | 3.2: ${c32}`;
+  }
+}
+
+if (tab31) {
+  tab31.addEventListener('click', () => {
+    saveEditorChangesToCurrentTab();
+    currentActiveTab = '31';
+    updateTabButtons();
+    renderCurrentTab();
+  });
+}
+if (tab32) {
+  tab32.addEventListener('click', () => {
+    saveEditorChangesToCurrentTab();
+    currentActiveTab = '32';
+    updateTabButtons();
+    renderCurrentTab();
+  });
+}
+if (tabAll) {
+  tabAll.addEventListener('click', () => {
+    saveEditorChangesToCurrentTab();
+    currentActiveTab = 'all';
+    updateTabButtons();
+    renderCurrentTab();
+  });
+}
+
 // Save session
 async function saveSession() {
-  const html = resultEditor.innerHTML;
-  const text = getEditorPlainText();
-  if (!text || text.startsWith("Sedang membaca") || text.startsWith("Gagal mengekstrak")) {
-    return;
-  }
+  saveEditorChangesToCurrentTab();
   await storage.set({
-    savedResultHtml: html,
-    savedResultText: text,
+    savedScope31: currentScope31,
+    savedScope32: currentScope32,
+    savedActiveTab: currentActiveTab,
     savedPdfName: currentInputFile ? currentInputFile.name : '',
-    savedFileType: currentFileType,
-    savedItemCount: itemCountBadge.textContent
+    savedFileType: currentFileType
   });
 }
 
 // Restore saved session
 async function restoreSession() {
   try {
-    const data = await storage.get(['savedResultHtml', 'savedResultText', 'savedPdfName', 'savedFileType', 'savedItemCount']);
-    if (data && (data.savedResultHtml || data.savedResultText)) {
-      if (data.savedResultHtml) {
-        resultEditor.innerHTML = data.savedResultHtml;
-      } else {
-        resultEditor.innerText = data.savedResultText;
-      }
+    const data = await storage.get(['savedScope31', 'savedScope32', 'savedActiveTab', 'savedPdfName', 'savedFileType']);
+    if (data && (data.savedScope31 || data.savedScope32)) {
+      currentScope31 = data.savedScope31 || [];
+      currentScope32 = data.savedScope32 || [];
+      currentActiveTab = data.savedActiveTab || '31';
+      currentFileType = data.savedFileType || 'pdf';
 
       if (data.savedPdfName) {
-        currentFileType = data.savedFileType || (data.savedPdfName.endsWith('.docx') ? 'docx' : 'pdf');
         pdfFilenameLabel.innerHTML = `File sebelumnya: <strong>${data.savedPdfName}</strong>`;
         updateSourceBadge(currentFileType);
       }
-      if (data.savedItemCount) {
-        itemCountBadge.textContent = data.savedItemCount;
-      } else {
-        updateItemCount(getEditorPlainText());
-      }
+
+      updateTabButtons();
+      renderCurrentTab();
+
       btnCopy.disabled = false;
       btnDownloadTxt.disabled = false;
       if (currentDocxFile) {
@@ -303,20 +375,22 @@ filePdfInput.addEventListener('change', async (e) => {
 
   try {
     const arrayBuffer = await file.arrayBuffer();
-    let paragraphs = [];
+    let result = { scope31: [], scope32: [] };
 
     if (isDocx) {
-      paragraphs = await extractScopeFromDocx(arrayBuffer);
+      result = await extractScopeFromDocx(arrayBuffer);
     } else {
-      paragraphs = await extractScopeFromPdf(arrayBuffer);
+      result = await extractScopeFromPdf(arrayBuffer);
     }
 
-    currentParagraphsData = paragraphs;
-    renderParagraphsToEditor(paragraphs);
+    currentScope31 = result.scope31 || [];
+    currentScope32 = result.scope32 || [];
+    currentParagraphsData = currentScope31;
+    currentActiveTab = '31';
+    updateTabButtons();
+    renderCurrentTab();
 
     const plainText = getEditorPlainText();
-    updateItemCount(plainText);
-
     btnCopy.disabled = plainText.trim().length === 0;
     btnDownloadTxt.disabled = plainText.trim().length === 0;
     if (currentDocxFile) {
@@ -324,7 +398,7 @@ filePdfInput.addEventListener('change', async (e) => {
     }
 
     await saveSession();
-    showToast(`Ruang lingkup berhasil diekstrak dari ${isDocx ? 'DOCX (100% Presisi)' : 'PDF'}! ✅`);
+    showToast(`Ruang lingkup (3.1 & 3.2) berhasil diekstrak dari ${isDocx ? 'DOCX (100% Presisi)' : 'PDF'}! ✅`);
   } catch (err) {
     console.error(err);
     resultEditor.innerHTML = `<span style="color:#ef4444;">Gagal mengekstrak file: ${escapeHtml(err.message)}</span>`;
@@ -335,8 +409,9 @@ filePdfInput.addEventListener('change', async (e) => {
 
 // Auto-save edited text in editor
 resultEditor.addEventListener('input', () => {
+  saveEditorChangesToCurrentTab();
+  updateItemCountDisplay();
   const text = getEditorPlainText().trim();
-  updateItemCount(text);
   btnCopy.disabled = text.length === 0;
   btnDownloadTxt.disabled = text.length === 0;
   if (currentDocxFile) {
@@ -351,7 +426,11 @@ if (btnClear) {
     resultEditor.innerHTML = '';
     currentInputFile = null;
     currentFileType = null;
+    currentScope31 = [];
+    currentScope32 = [];
     currentParagraphsData = [];
+    currentActiveTab = '31';
+    updateTabButtons();
     pdfFilenameLabel.innerHTML = 'Pilih atau Drag & Drop file <strong>T.4.1 (.docx diutamakan / .pdf)</strong>';
     filePdfInput.value = '';
     itemCountBadge.textContent = '0 item';
@@ -360,7 +439,7 @@ if (btnClear) {
     btnDownloadTxt.disabled = true;
     btnInjectDocx.disabled = true;
 
-    await storage.remove(['savedResultHtml', 'savedResultText', 'savedPdfName', 'savedFileType', 'savedItemCount']);
+    await storage.remove(['savedScope31', 'savedScope32', 'savedActiveTab', 'savedResultHtml', 'savedResultText', 'savedPdfName', 'savedFileType', 'savedItemCount']);
     showToast("Sesi berhasil dibersihkan! 🔄");
   });
 }
@@ -675,7 +754,67 @@ async function extractScopeFromDocx(arrayBuffer) {
 
   const finalDocxParagraphs = extracted.length > 0 ? extracted : allDocParagraphs.map(p => ({ runs: p.runs, level: p.level || 0 }));
   applyStandardizedPunctuation(finalDocxParagraphs);
-  return finalDocxParagraphs;
+
+  // Ekstraksi 1.2: Poin 3.2 Fungsi-fungsi yang tidak diuji dari DOCX
+  let startIdx12 = -1;
+  for (let i = 0; i < allDocParagraphs.length; i++) {
+    const t = allDocParagraphs[i].text;
+    if (/Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji/i.test(t) || /(^|\b)1\.2\.?/i.test(t)) {
+      startIdx12 = i;
+      break;
+    }
+  }
+
+  const t41Items32 = [];
+  if (startIdx12 !== -1) {
+    let hasStarted12 = false;
+    for (let i = startIdx12; i < allDocParagraphs.length; i++) {
+      const item = allDocParagraphs[i];
+      const txt = item.text.trim();
+      if (!txt) continue;
+
+      if (hasStarted12 && (
+        /^[2-9]\.\s+(Aspek|Lingkungan|Tugas|Hasil|Jadwal)/i.test(txt) ||
+        /(^|\b)[2-9]\.1\.?/i.test(txt)
+      )) {
+        break;
+      }
+
+      if (/Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji/i.test(txt) || /(^|\b)\d+\.2\.?\s*(Ruang\s+Lingkup)?$/i.test(txt)) {
+        continue;
+      }
+
+      if (!hasStarted12) {
+        if (/sebagai\s+berikut\s*:?$/i.test(txt) || /adalah\s*:?$/i.test(txt)) {
+          continue;
+        }
+      }
+      hasStarted12 = true;
+
+      if (/^T\.4\.\d+$/i.test(txt)) continue;
+
+      let c = txt.replace(/^[•\-\*]\s+/, '').trim();
+      if (c && !['-', '–', '—', 'tidak ada', 'nihil'].includes(c.toLowerCase())) {
+        t41Items32.push(c);
+      }
+    }
+  }
+
+  const DEFAULT_T42_ITEMS = [
+    "Fungsi existing yang tidak terdampak tidak diuji",
+    "Validitas data akan diuji pada User Acceptance Test (UAT)"
+  ];
+
+  const merged32Strings = [...t41Items32, ...DEFAULT_T42_ITEMS];
+  const paragraphs32 = merged32Strings.map(text => ({
+    runs: [{ text: '- ' + text, bold: false, italic: false }],
+    level: 0,
+    isCategory: false
+  }));
+
+  applyStandardizedPunctuation(paragraphs32);
+
+  return { scope31: finalDocxParagraphs, scope32: paragraphs32 };
 }
 
 // ---------------------------------------------------------------------------
@@ -880,7 +1019,85 @@ function parseScopeTokensRich(tokens) {
   // - Poin terakhir: diakhiri tanda titik (".")
   applyStandardizedPunctuation(paragraphs);
 
-  return paragraphs;
+  // Ekstraksi 1.2: Poin 3.2 Fungsi-fungsi yang tidak diuji dari tokens PDF
+  let startIdx12 = -1;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i].str;
+    if (/(^|\b)1\.2\.?/i.test(t) || /Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji/i.test(t)) {
+      startIdx12 = i;
+      break;
+    }
+  }
+
+  const t41Items32 = [];
+  if (startIdx12 !== -1) {
+    let contentStart12 = -1;
+    for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 15); i++) {
+      const t = tokens[i].str.trim();
+      if (/1\.2/i.test(t) || /fungsi/i.test(t) || /tidak/i.test(t) || /diuji/i.test(t) || /uji/i.test(t) || ['-', '–', '—', ':'].includes(t)) {
+        continue;
+      }
+      contentStart12 = i;
+      break;
+    }
+
+    if (contentStart12 !== -1) {
+      let contentEnd12 = tokens.length;
+      for (let j = contentStart12; j < tokens.length; j++) {
+        const t = tokens[j].str.trim();
+        if (/^[2-9]\.\s+(Aspek|Lingkungan|Tugas|Jadwal)/i.test(t)) {
+          contentEnd12 = j;
+          break;
+        }
+        if (['2', '2.', '3', '3.'].includes(t)) {
+          const ahead = tokens.slice(j, j + 4).map(x => x.str).join(' ').toLowerCase();
+          if (ahead.includes('aspek') || ahead.includes('pendukung')) {
+            contentEnd12 = j;
+            break;
+          }
+        }
+      }
+
+      const raw12 = tokens.slice(contentStart12, contentEnd12);
+      const filtered12 = [];
+      for (const tok of raw12) {
+        const c = tok.str.trim();
+        if (/^T\.4\.\d+$/i.test(c) || /^\d+$/.test(c)) continue;
+        filtered12.push(c);
+      }
+
+      let fullStr12 = filtered12.join(' ').trim();
+      fullStr12 = fullStr12.replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
+      if (fullStr12 && !['-', '–', '—', 'tidak ada', 'nihil', '- -'].includes(fullStr12.toLowerCase())) {
+        const lines = fullStr12.split(/\r?\n/);
+        for (const line of lines) {
+          let cleanL = line.trim().replace(/^[•\-\*]\s+/, '');
+          if (cleanL && !['-', '–', '—'].includes(cleanL)) {
+            t41Items32.push(cleanL);
+          }
+        }
+        if (t41Items32.length === 0 && fullStr12) {
+          t41Items32.push(fullStr12.replace(/^[•\-\*]\s+/, ''));
+        }
+      }
+    }
+  }
+
+  const DEFAULT_T42_ITEMS = [
+    "Fungsi existing yang tidak terdampak tidak diuji",
+    "Validitas data akan diuji pada User Acceptance Test (UAT)"
+  ];
+
+  const merged32Strings = [...t41Items32, ...DEFAULT_T42_ITEMS];
+  const paragraphs32 = merged32Strings.map(text => ({
+    runs: [{ text: '- ' + text, bold: false, italic: false }],
+    level: 0,
+    isCategory: false
+  }));
+
+  applyStandardizedPunctuation(paragraphs32);
+
+  return { scope31: paragraphs, scope32: paragraphs32 };
 }
 
 /**
@@ -1025,11 +1242,21 @@ btnCopy.addEventListener('click', async () => {
 
 // Download TXT
 btnDownloadTxt.addEventListener('click', () => {
-  const text = getEditorPlainText().trim();
-  if (!text) return;
-
+  saveEditorChangesToCurrentTab();
   const baseName = currentInputFile ? currentInputFile.name.replace(/\.(docx|pdf)$/i, '') : 'T41_Ruang_Lingkup';
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+
+  let content = "=== 3.1. Fungsi-fungsi yang diuji ===\n";
+  for (const p of currentScope31) {
+    const txt = (p.runs || []).map(r => r.text).join('');
+    content += `${p.level === 1 ? '   ' : ''}${txt}\n`;
+  }
+  content += "\n=== 3.2. Fungsi-fungsi yang tidak diuji ===\n";
+  for (const p of currentScope32) {
+    const txt = (p.runs || []).map(r => r.text).join('');
+    content += `${txt}\n`;
+  }
+
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1054,8 +1281,77 @@ fileDocxInput.addEventListener('change', (e) => {
   showToast("Template T.4.2 siap untuk diinjeksi! 📄");
 });
 
+// Helper for cell paragraph injection
+function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs) {
+  const tcPr = targetCell.getElementsByTagNameNS(W_NS, "tcPr")[0];
+  while (targetCell.firstChild) {
+    targetCell.removeChild(targetCell.firstChild);
+  }
+  if (tcPr) {
+    targetCell.appendChild(tcPr);
+  }
+
+  for (const pItem of paragraphs) {
+    const pRuns = pItem.runs || pItem;
+    const pLevel = typeof pItem.level !== 'undefined' ? pItem.level : 0;
+
+    const p = xmlDoc.createElementNS(W_NS, "w:p");
+    const pPr = xmlDoc.createElementNS(W_NS, "w:pPr");
+    const pStyle = xmlDoc.createElementNS(W_NS, "w:pStyle");
+    pStyle.setAttributeNS(W_NS, "w:val", "TableParagraph");
+    pPr.appendChild(pStyle);
+
+    if (pLevel > 0) {
+      const ind = xmlDoc.createElementNS(W_NS, "w:ind");
+      const leftTwips = pLevel === 1 ? "400" : (pLevel >= 2 ? "800" : "0");
+      ind.setAttributeNS(W_NS, "w:left", leftTwips);
+      pPr.appendChild(ind);
+    }
+
+    p.appendChild(pPr);
+
+    for (const runData of pRuns) {
+      const r = xmlDoc.createElementNS(W_NS, "w:r");
+      const rPr = xmlDoc.createElementNS(W_NS, "w:rPr");
+
+      const rFonts = xmlDoc.createElementNS(W_NS, "w:rFonts");
+      rFonts.setAttributeNS(W_NS, "w:ascii", "Bookman Old Style");
+      rFonts.setAttributeNS(W_NS, "w:hAnsi", "Bookman Old Style");
+      rFonts.setAttributeNS(W_NS, "w:cs", "Bookman Old Style");
+      rPr.appendChild(rFonts);
+
+      const sz = xmlDoc.createElementNS(W_NS, "w:sz");
+      sz.setAttributeNS(W_NS, "w:val", "20");
+      rPr.appendChild(sz);
+      const szCs = xmlDoc.createElementNS(W_NS, "w:szCs");
+      szCs.setAttributeNS(W_NS, "w:val", "20");
+      rPr.appendChild(szCs);
+
+      if (runData.bold) {
+        const b = xmlDoc.createElementNS(W_NS, "w:b");
+        rPr.appendChild(b);
+      }
+      if (runData.italic) {
+        const i = xmlDoc.createElementNS(W_NS, "w:i");
+        rPr.appendChild(i);
+      }
+      r.appendChild(rPr);
+
+      const t = xmlDoc.createElementNS(W_NS, "w:t");
+      t.textContent = runData.text;
+      if (runData.text.startsWith(' ') || runData.text.endsWith(' ') || runData.text.includes('  ')) {
+        t.setAttribute("xml:space", "preserve");
+      }
+      r.appendChild(t);
+      p.appendChild(r);
+    }
+
+    targetCell.appendChild(p);
+  }
+}
+
 // ---------------------------------------------------------------------------
-// 4. INJECT INTO DOCX (With Preserved Bold / Italic Runs)
+// 4. INJECT INTO DOCX (Both Poin 3.1 & 3.2 with Preserved Bold / Italic Runs)
 // ---------------------------------------------------------------------------
 btnInjectDocx.addEventListener('click', async () => {
   if (!currentDocxFile) {
@@ -1072,6 +1368,8 @@ btnInjectDocx.addEventListener('click', async () => {
   btnInjectDocx.textContent = "Sedang menginjeksi dokumen...";
 
   try {
+    saveEditorChangesToCurrentTab();
+
     const arrayBuffer = await currentDocxFile.arrayBuffer();
     const zip = await JSZip.loadAsync(arrayBuffer);
 
@@ -1083,7 +1381,8 @@ btnInjectDocx.addEventListener('click', async () => {
     const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     const tables = xmlDoc.getElementsByTagNameNS(W_NS, "tbl");
 
-    let targetCell = null;
+    let targetCell31 = null;
+    let targetCell32 = null;
     for (let t = 0; t < tables.length; t++) {
       const tbl = tables[t];
       const rows = tbl.getElementsByTagNameNS(W_NS, "tr");
@@ -1091,97 +1390,25 @@ btnInjectDocx.addEventListener('click', async () => {
         const row = rows[r];
         const cells = row.getElementsByTagNameNS(W_NS, "tc");
         if (cells.length >= 2) {
-          const c1Text = cells[0].textContent || "";
-          if (c1Text.includes("Fungsi-fungsi yang diuji")) {
-            targetCell = cells[1];
-            break;
+          const c1Text = (cells[0].textContent || "").trim();
+          if (c1Text.includes("tidak diuji")) {
+            targetCell32 = cells[1];
+          } else if (c1Text.includes("Fungsi-fungsi yang diuji") || c1Text.includes("yang diuji")) {
+            targetCell31 = cells[1];
           }
         }
       }
-      if (targetCell) break;
     }
 
-    if (!targetCell) {
-      throw new Error("Tidak menemukan sel 'Fungsi-fungsi yang diuji' pada tabel dokumen T.4.2");
+    if (!targetCell31 && !targetCell32) {
+      throw new Error("Tidak menemukan sel 'Fungsi-fungsi yang diuji' atau 'tidak diuji' pada tabel dokumen T.4.2");
     }
 
-    // Preserve tcPr
-    const tcPr = targetCell.getElementsByTagNameNS(W_NS, "tcPr")[0];
-
-    // Clear all child nodes of targetCell
-    while (targetCell.firstChild) {
-      targetCell.removeChild(targetCell.firstChild);
+    if (targetCell31 && currentScope31.length > 0) {
+      injectParagraphsToCell(xmlDoc, W_NS, targetCell31, currentScope31);
     }
-    if (tcPr) {
-      targetCell.appendChild(tcPr);
-    }
-
-    // Get structured paragraphs with runs (from editor)
-    const paragraphs = getParagraphsFromEditor();
-
-    for (const pItem of paragraphs) {
-      const pRuns = pItem.runs || pItem;
-      const pLevel = typeof pItem.level !== 'undefined' ? pItem.level : 0;
-
-      const p = xmlDoc.createElementNS(W_NS, "w:p");
-      const pPr = xmlDoc.createElementNS(W_NS, "w:pPr");
-      const pStyle = xmlDoc.createElementNS(W_NS, "w:pStyle");
-      pStyle.setAttributeNS(W_NS, "w:val", "TableParagraph");
-      pPr.appendChild(pStyle);
-
-      // Apply indentation if level > 0 (menjorok ke dalam)
-      // Level 1 = 360 twips (0.25 inch / ~0.63 cm), Level 2 = 720 twips
-      if (pLevel > 0) {
-        const ind = xmlDoc.createElementNS(W_NS, "w:ind");
-        const leftTwips = pLevel === 1 ? "400" : (pLevel >= 2 ? "800" : "0");
-        ind.setAttributeNS(W_NS, "w:left", leftTwips);
-        pPr.appendChild(ind);
-      }
-
-      p.appendChild(pPr);
-
-      for (const runData of pRuns) {
-        const r = xmlDoc.createElementNS(W_NS, "w:r");
-        
-        // Build rPr with Bookman Old Style, 10pt (sz=20), and bold/italic if applicable
-        const rPr = xmlDoc.createElementNS(W_NS, "w:rPr");
-
-        // Font: Bookman Old Style
-        const rFonts = xmlDoc.createElementNS(W_NS, "w:rFonts");
-        rFonts.setAttributeNS(W_NS, "w:ascii", "Bookman Old Style");
-        rFonts.setAttributeNS(W_NS, "w:hAnsi", "Bookman Old Style");
-        rFonts.setAttributeNS(W_NS, "w:cs", "Bookman Old Style");
-        rPr.appendChild(rFonts);
-
-        // Size: 10 pt (sz val = 20, szCs val = 20)
-        const sz = xmlDoc.createElementNS(W_NS, "w:sz");
-        sz.setAttributeNS(W_NS, "w:val", "20");
-        rPr.appendChild(sz);
-        const szCs = xmlDoc.createElementNS(W_NS, "w:szCs");
-        szCs.setAttributeNS(W_NS, "w:val", "20");
-        rPr.appendChild(szCs);
-
-        // Bold & Italic
-        if (runData.bold) {
-          const b = xmlDoc.createElementNS(W_NS, "w:b");
-          rPr.appendChild(b);
-        }
-        if (runData.italic) {
-          const i = xmlDoc.createElementNS(W_NS, "w:i");
-          rPr.appendChild(i);
-        }
-        r.appendChild(rPr);
-
-        const t = xmlDoc.createElementNS(W_NS, "w:t");
-        t.textContent = runData.text;
-        if (runData.text.startsWith(' ') || runData.text.endsWith(' ') || runData.text.includes('  ')) {
-          t.setAttribute("xml:space", "preserve");
-        }
-        r.appendChild(t);
-        p.appendChild(r);
-      }
-
-      targetCell.appendChild(p);
+    if (targetCell32 && currentScope32.length > 0) {
+      injectParagraphsToCell(xmlDoc, W_NS, targetCell32, currentScope32);
     }
 
     // Serialize and save back
@@ -1199,7 +1426,7 @@ btnInjectDocx.addEventListener('click', async () => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    showToast("Dokumen T.4.2 berhasil diinjeksi dengan format rapi! 🎉");
+    showToast("Dokumen T.4.2 (Poin 3.1 & 3.2) berhasil diinjeksi dengan rapi! 🎉");
   } catch (err) {
     console.error(err);
     alert(`Gagal menginjeksi DOCX: ${err.message}`);
