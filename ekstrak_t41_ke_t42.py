@@ -502,6 +502,20 @@ def inject_to_t42_docx(docx_path, scope_items):
                     ind.set(f"{{{ns['w']}}}left", "400")
 
                 r = ET.SubElement(p, f"{{{ns['w']}}}r")
+                rPr = ET.SubElement(r, f"{{{ns['w']}}}rPr")
+
+                # Font: Bookman Old Style
+                rFonts = ET.SubElement(rPr, f"{{{ns['w']}}}rFonts")
+                rFonts.set(f"{{{ns['w']}}}ascii", "Bookman Old Style")
+                rFonts.set(f"{{{ns['w']}}}hAnsi", "Bookman Old Style")
+                rFonts.set(f"{{{ns['w']}}}cs", "Bookman Old Style")
+
+                # Size: 10 pt (sz val = 20, szCs val = 20)
+                sz = ET.SubElement(rPr, f"{{{ns['w']}}}sz")
+                sz.set(f"{{{ns['w']}}}val", "20")
+                szCs = ET.SubElement(rPr, f"{{{ns['w']}}}szCs")
+                szCs.set(f"{{{ns['w']}}}val", "20")
+
                 t = ET.SubElement(r, f"{{{ns['w']}}}t")
                 t.text = clean_l
                 if clean_l.startswith(' ') or clean_l.endswith(' '):
@@ -561,6 +575,8 @@ try {{
 
     $plainText = $items -join "`r"
     $targetCell.Range.Text = $plainText
+    $targetCell.Range.Font.Name = "Bookman Old Style"
+    $targetCell.Range.Font.Size = 10
     $targetCell.Range.Bold = $false
     $targetCell.Range.ParagraphFormat.LeftIndent = 0
     $targetCell.Range.ParagraphFormat.SpaceBefore = 0
@@ -620,6 +636,8 @@ try {{
     $doc = $w.Documents.Add()
     $range = $doc.Range()
     $range.Text = ($items -join "`r")
+    $range.Font.Name = "Bookman Old Style"
+    $range.Font.Size = 10
     $doc.SaveAs([ref]$outputPath)
     Write-Host "BERHASIL_EXPORT"
 }} finally {{

@@ -688,13 +688,27 @@ async function extractScopeFromPdf(arrayBuffer) {
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
     const page = await pdfDoc.getPage(pageNum);
     const textContent = await page.getTextContent();
+    await page.getOperatorList(); // Trigger loading font metadata ke page.commonObjs
+
+    // Build real font family & name map from page.commonObjs & textContent.styles
+    const fontInfoMap = {};
+    for (const [fontId, style] of Object.entries(textContent.styles || {})) {
+      let realName = '';
+      if (page.commonObjs && page.commonObjs.has(fontId)) {
+        const fontObj = page.commonObjs.get(fontId);
+        realName = fontObj ? (fontObj.name || fontObj.loadedName || '') : '';
+      }
+      fontInfoMap[fontId] = (realName + ' ' + (style.fontFamily || '')).toLowerCase();
+    }
 
     for (const item of textContent.items) {
       const str = item.str.trim();
       if (str.length > 0) {
-        const fontName = (item.fontName || '').toLowerCase();
-        const isBold = fontName.includes('bold') || fontName.includes('bd') || fontName.includes('b0') || fontName.includes('heavy') || fontName.includes('black');
-        const isItalic = fontName.includes('italic') || fontName.includes('it') || fontName.includes('oblique');
+        const fontDesc = fontInfoMap[item.fontName] || (item.fontName || '').toLowerCase();
+        const isBold = fontDesc.includes('bold') || fontDesc.includes('-bd') || fontDesc.includes('_bd') ||
+                       fontDesc.includes('heavy') || fontDesc.includes('black') || /bold/i.test(fontDesc);
+        const isItalic = fontDesc.includes('italic') || fontDesc.includes('-it') || fontDesc.includes('_it') ||
+                         fontDesc.includes('oblique') || /italic/i.test(fontDesc);
 
         rawTokens.push({
           str: item.str,
@@ -887,9 +901,9 @@ btnCopy.addEventListener('click', async () => {
   const plainText = getEditorPlainText().trim();
   if (!plainText) return;
 
-  // Generate clean HTML with inline styling for clipboard so Microsoft Word and Google Docs render indents
+  // Generate clean HTML with inline styling for clipboard so Microsoft Word and Google Docs render font & indents
   const paragraphs = getParagraphsFromEditor();
-  let exportHtml = '<div>';
+  let exportHtml = '<div style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15;">';
   for (const pItem of paragraphs) {
     const runs = pItem.runs || pItem;
     const level = typeof pItem.level !== 'undefined' ? pItem.level : 0;
@@ -904,7 +918,9 @@ btnCopy.addEventListener('click', async () => {
       rowHtml += t;
     }
 
-    const styleAttr = indentPx !== '0px' ? ` style="margin-left: ${indentPx}; margin-bottom: 2px;"` : ' style="margin-bottom: 2px;"';
+    const styleAttr = indentPx !== '0px'
+      ? ` style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; margin-left: ${indentPx}; margin-bottom: 2px;"`
+      : ' style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; margin-bottom: 2px;"';
     exportHtml += `<div${styleAttr}>${rowHtml || '&nbsp;'}</div>`;
   }
   exportHtml += '</div>';
@@ -1061,19 +1077,34 @@ btnInjectDocx.addEventListener('click', async () => {
       for (const runData of pRuns) {
         const r = xmlDoc.createElementNS(W_NS, "w:r");
         
-        // Add run formatting if bold or italic
-        if (runData.bold || runData.italic) {
-          const rPr = xmlDoc.createElementNS(W_NS, "w:rPr");
-          if (runData.bold) {
-            const b = xmlDoc.createElementNS(W_NS, "w:b");
-            rPr.appendChild(b);
-          }
-          if (runData.italic) {
-            const i = xmlDoc.createElementNS(W_NS, "w:i");
-            rPr.appendChild(i);
-          }
-          r.appendChild(rPr);
+        // Build rPr with Bookman Old Style, 10pt (sz=20), and bold/italic if applicable
+        const rPr = xmlDoc.createElementNS(W_NS, "w:rPr");
+
+        // Font: Bookman Old Style
+        const rFonts = xmlDoc.createElementNS(W_NS, "w:rFonts");
+        rFonts.setAttributeNS(W_NS, "w:ascii", "Bookman Old Style");
+        rFonts.setAttributeNS(W_NS, "w:hAnsi", "Bookman Old Style");
+        rFonts.setAttributeNS(W_NS, "w:cs", "Bookman Old Style");
+        rPr.appendChild(rFonts);
+
+        // Size: 10 pt (sz val = 20, szCs val = 20)
+        const sz = xmlDoc.createElementNS(W_NS, "w:sz");
+        sz.setAttributeNS(W_NS, "w:val", "20");
+        rPr.appendChild(sz);
+        const szCs = xmlDoc.createElementNS(W_NS, "w:szCs");
+        szCs.setAttributeNS(W_NS, "w:val", "20");
+        rPr.appendChild(szCs);
+
+        // Bold & Italic
+        if (runData.bold) {
+          const b = xmlDoc.createElementNS(W_NS, "w:b");
+          rPr.appendChild(b);
         }
+        if (runData.italic) {
+          const i = xmlDoc.createElementNS(W_NS, "w:i");
+          rPr.appendChild(i);
+        }
+        r.appendChild(rPr);
 
         const t = xmlDoc.createElementNS(W_NS, "w:t");
         t.textContent = runData.text;
