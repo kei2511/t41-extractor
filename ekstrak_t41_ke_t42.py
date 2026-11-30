@@ -798,8 +798,9 @@ def extract_scope_1_2_from_docx_paragraphs(all_p):
                 if not p:
                     continue
                 c = re.sub(r'^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+', '', p.strip()).strip()
+                c = re.sub(r'^(?:\d+\.\d+\.?\s*)?Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji\s*[:\-–—\s]*', '', c, flags=re.IGNORECASE).strip()
                 c = re.sub(r'[;\.]\s*$', '', c).strip()
-                if c and c.lower() not in ['-', '–', '—', 'tidak ada', 'nihil']:
+                if c and not re.match(r'^[\-\–\—\s.;:]+$', c) and c.lower() not in ['tidak ada', 'nihil', 'n/a', 'none', 'kosong']:
                     t41_items.append(c)
 
     all_32 = t41_items + DEFAULT_T42_ITEMS_32
