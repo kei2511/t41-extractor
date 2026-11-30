@@ -1599,7 +1599,7 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
         inOl = true;
       }
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `  <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}\n`;
+      html += `  <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}\n`;
       html += `    <ol type="a" style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
       inSubOl = true;
       inCategoryGroup = true;
@@ -1610,7 +1610,7 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
       closeOl();
       inCategoryGroup = false;
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `<p style="${baseFont} margin: 0 0 2px 0; margin-left: 18pt; text-indent: -18pt;">- &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
+      html += `<p style="${baseFont} margin: 0 0 8pt 0; margin-left: 18pt; text-indent: -18pt;">- &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
       continue;
     }
 
@@ -1625,7 +1625,7 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
         inSubOl = true;
       }
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `      <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+      html += `      <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}</li>\n`;
     } else if (hasExplicitNumber || p.level === 0) {
       // Poin utama nomor (1., 2., 3.)
       closeSubOl();
@@ -1642,14 +1642,14 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
       const nextIsSub = nextP && (nextHasLetter || (nextP.level >= 1 && !nextHasNumber && !nextP.isCategory));
 
       if (nextIsSub) {
-        html += `  <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}\n`;
+        html += `  <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}\n`;
       } else {
-        html += `  <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+        html += `  <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}</li>\n`;
       }
     } else {
       closeOl();
       inCategoryGroup = false;
-      html += `<p style="${baseFont} margin: 0 0 2px 0;">${renderRunsToHtml(rawRuns)}</p>\n`;
+      html += `<p style="${baseFont} margin: 0 0 8pt 0;">${renderRunsToHtml(rawRuns)}</p>\n`;
     }
   }
 
@@ -1835,7 +1835,7 @@ if (btnPrintPdf) {
     padding-left: 20px;
   }
   li {
-    margin-bottom: 2px;
+    margin-bottom: 8pt;
   }
   @media print {
     body {
@@ -2003,12 +2003,12 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
     ind.setAttributeNS(W_NS, "w:hanging", hangingTwips);
     pPr.appendChild(ind);
 
-    // Spacing: Line and paragraph spacing 1.15 lines (276 twips, auto line rule, before 0, after 0)
+    // Spacing: Line and paragraph spacing 1.15 lines (276 twips, auto line rule, before 0, after 8pt/160twips)
     const spacing = xmlDoc.createElementNS(W_NS, "w:spacing");
     spacing.setAttributeNS(W_NS, "w:line", "276");
     spacing.setAttributeNS(W_NS, "w:lineRule", "auto");
     spacing.setAttributeNS(W_NS, "w:before", "0");
-    spacing.setAttributeNS(W_NS, "w:after", "0");
+    spacing.setAttributeNS(W_NS, "w:after", "160");
     pPr.appendChild(spacing);
 
     // Set font style Bookman Old Style 10pt for paragraph mark

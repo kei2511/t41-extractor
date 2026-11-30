@@ -888,12 +888,12 @@ def populate_cell_paragraphs(target_cell, items, ns):
             ind = ET.SubElement(pPr, f"{{{ns['w']}}}ind")
             ind.set(f"{{{ns['w']}}}left", "400")
 
-        # Line spacing 1.15 lines (w:line="276", w:lineRule="auto", before="0", after="0")
+        # Line spacing 1.15 lines (w:line="276", w:lineRule="auto", before="0", after="160" / 8pt)
         spacing = ET.SubElement(pPr, f"{{{ns['w']}}}spacing")
         spacing.set(f"{{{ns['w']}}}line", "276")
         spacing.set(f"{{{ns['w']}}}lineRule", "auto")
         spacing.set(f"{{{ns['w']}}}before", "0")
-        spacing.set(f"{{{ns['w']}}}after", "0")
+        spacing.set(f"{{{ns['w']}}}after", "160")
 
         # Format teks dengan aturan PUEBI & cetak miring istilah asing
         formatted_html = format_puebi_and_foreign_text(clean_l)
@@ -947,7 +947,7 @@ def convert_items_to_html(items, is_section_32=False):
                 continue
             clean_t = re.sub(r'^[•\-\*]\s*', '', t)
             formatted = format_puebi_and_foreign_text(clean_t)
-            html.append(f"<p style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0; margin-left: 18pt; text-indent: -18pt;\">- &nbsp; {formatted}</p>")
+            html.append(f"<p style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 8pt 0; margin-left: 18pt; text-indent: -18pt;\">- &nbsp; {formatted}</p>")
     else:
         in_ol = False
         in_sub_ol = False
@@ -987,7 +987,7 @@ def convert_items_to_html(items, is_section_32=False):
                     in_ol = True
                 stripped = re.sub(r'^(?:[•\-\*]\s*)?(?:\d+[\.\)]\s*)?', '', line).strip()
                 formatted = format_puebi_and_foreign_text(stripped)
-                html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}")
+                html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 8pt;\">{formatted}")
                 html.append("    <ol type=\"a\" style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 18pt;\">")
                 in_sub_ol = True
                 in_category_group = True
@@ -1002,7 +1002,7 @@ def convert_items_to_html(items, is_section_32=False):
                     in_sub_ol = True
                 stripped = re.sub(r'^(?:[•\-\*]\s*)?(?:[a-zA-Z][\.\)]\s*)?', '', line).strip()
                 formatted = format_puebi_and_foreign_text(stripped)
-                html.append(f"      <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}</li>")
+                html.append(f"      <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 8pt;\">{formatted}</li>")
             elif has_number:
                 close_sub_ol()
                 in_category_group = False
@@ -1017,14 +1017,14 @@ def convert_items_to_html(items, is_section_32=False):
                     if re.match(r'^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+', next_line):
                         next_is_sub = True
                 if next_is_sub:
-                    html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}")
+                    html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 8pt;\">{formatted}")
                 else:
-                    html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}</li>")
+                    html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 8pt;\">{formatted}</li>")
             else:
                 close_ol()
                 in_category_group = False
                 formatted = format_puebi_and_foreign_text(line)
-                html.append(f"<p style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0;\">{formatted}</p>")
+                html.append(f"<p style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 8pt 0;\">{formatted}</p>")
 
         close_ol()
 
@@ -1095,6 +1095,8 @@ try {{
                     $c.Range.ListFormat.ApplyListTemplate($bulletLt)
                     $c.Range.Paragraphs.LineSpacingRule = 5
                     $c.Range.Paragraphs.LineSpacing = 13.8
+                    $c.Range.Paragraphs.SpaceBefore = 0
+                    $c.Range.Paragraphs.SpaceAfter = 8
                 }} elseif ($cellText -match "yang diuji" -and (Test-Path $html31Path)) {{
                     $c = $table.Cell($r, 2)
                     $c.Range.Delete()
@@ -1106,6 +1108,8 @@ try {{
                     }}
                     $c.Range.Paragraphs.LineSpacingRule = 5
                     $c.Range.Paragraphs.LineSpacing = 13.8
+                    $c.Range.Paragraphs.SpaceBefore = 0
+                    $c.Range.Paragraphs.SpaceAfter = 8
                 }}
             }} catch {{}}
         }}
