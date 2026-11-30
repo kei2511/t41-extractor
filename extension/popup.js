@@ -19,6 +19,7 @@ const sourceBadge = document.getElementById('source-badge');
 const btnClear = document.getElementById('btn-clear');
 const btnCopy = document.getElementById('btn-copy');
 const btnDownloadTxt = document.getElementById('btn-download-txt');
+const btnPrintPdf = document.getElementById('btn-print-pdf');
 const fileDocxInput = document.getElementById('file-docx');
 const docxFilenameLabel = document.getElementById('docx-filename');
 const btnInjectDocx = document.getElementById('btn-inject-docx');
@@ -316,6 +317,7 @@ async function restoreSession() {
 
       btnCopy.disabled = false;
       btnDownloadTxt.disabled = false;
+      if (btnPrintPdf) btnPrintPdf.disabled = false;
       if (currentDocxFile) {
         btnInjectDocx.disabled = false;
       }
@@ -401,6 +403,7 @@ filePdfInput.addEventListener('change', async (e) => {
     const plainText = getEditorPlainText();
     btnCopy.disabled = plainText.trim().length === 0;
     btnDownloadTxt.disabled = plainText.trim().length === 0;
+    if (btnPrintPdf) btnPrintPdf.disabled = plainText.trim().length === 0;
     if (currentDocxFile) {
       btnInjectDocx.disabled = plainText.trim().length === 0;
     }
@@ -422,6 +425,7 @@ resultEditor.addEventListener('input', () => {
   const text = getEditorPlainText().trim();
   btnCopy.disabled = text.length === 0;
   btnDownloadTxt.disabled = text.length === 0;
+  if (btnPrintPdf) btnPrintPdf.disabled = text.length === 0;
   if (currentDocxFile) {
     btnInjectDocx.disabled = text.length === 0;
   }
@@ -445,6 +449,7 @@ if (btnClear) {
     updateSourceBadge(null);
     btnCopy.disabled = true;
     btnDownloadTxt.disabled = true;
+    if (btnPrintPdf) btnPrintPdf.disabled = true;
     btnInjectDocx.disabled = true;
 
     await storage.remove(['savedScope31', 'savedScope32', 'savedActiveTab', 'savedResultHtml', 'savedResultText', 'savedPdfName', 'savedFileType', 'savedItemCount']);
@@ -492,31 +497,33 @@ function parseNumberingDefinitions(numXmlStr) {
   const abstractNumMap = {};
   const abstractElements = Array.from(xmlDoc.getElementsByTagNameNS(W_NS, "abstractNum"));
   for (const ab of abstractElements) {
-    const abId = ab.getAttributeNS(W_NS, "abstractNumId");
+    const abId = ab.getAttributeNS(W_NS, "abstractNumId") || ab.getAttribute("w:abstractNumId") || ab.getAttribute("abstractNumId");
     const levels = {};
     const lvlElements = Array.from(ab.getElementsByTagNameNS(W_NS, "lvl"));
     for (const lvl of lvlElements) {
-      const ilvl = lvl.getAttributeNS(W_NS, "ilvl") || '0';
+      const ilvl = lvl.getAttributeNS(W_NS, "ilvl") || lvl.getAttribute("w:ilvl") || lvl.getAttribute("ilvl") || '0';
       const numFmtEl = lvl.getElementsByTagNameNS(W_NS, "numFmt")[0];
       const lvlTextEl = lvl.getElementsByTagNameNS(W_NS, "lvlText")[0];
       const startEl = lvl.getElementsByTagNameNS(W_NS, "start")[0];
 
+      const getVal = (el, def) => el ? (el.getAttributeNS(W_NS, "val") || el.getAttribute("w:val") || el.getAttribute("val") || def) : def;
+
       levels[ilvl] = {
-        fmt: numFmtEl ? (numFmtEl.getAttributeNS(W_NS, "val") || 'decimal') : 'decimal',
-        lvlText: lvlTextEl ? (lvlTextEl.getAttributeNS(W_NS, "val") || `%${parseInt(ilvl, 10) + 1}.`) : `%${parseInt(ilvl, 10) + 1}.`,
-        start: startEl ? parseInt(startEl.getAttributeNS(W_NS, "val"), 10) || 1 : 1
+        fmt: getVal(numFmtEl, 'decimal'),
+        lvlText: getVal(lvlTextEl, `%${parseInt(ilvl, 10) + 1}.`),
+        start: parseInt(getVal(startEl, '1'), 10) || 1
       };
     }
-    abstractNumMap[abId] = levels;
+    if (abId) abstractNumMap[abId] = levels;
   }
 
   const numMap = {};
   const numElements = Array.from(xmlDoc.getElementsByTagNameNS(W_NS, "num"));
   for (const n of numElements) {
-    const numId = n.getAttributeNS(W_NS, "numId");
+    const numId = n.getAttributeNS(W_NS, "numId") || n.getAttribute("w:numId") || n.getAttribute("numId");
     const abRefEl = n.getElementsByTagNameNS(W_NS, "abstractNumId")[0];
     if (numId && abRefEl) {
-      numMap[numId] = abRefEl.getAttributeNS(W_NS, "val");
+      numMap[numId] = abRefEl.getAttributeNS(W_NS, "val") || abRefEl.getAttribute("w:val") || abRefEl.getAttribute("val");
     }
   }
 
@@ -571,8 +578,8 @@ async function extractScopeFromDocx(arrayBuffer) {
         const numIdEl = numPr.getElementsByTagNameNS(W_NS, 'numId')[0];
         const ilvlEl = numPr.getElementsByTagNameNS(W_NS, 'ilvl')[0];
 
-        const numId = numIdEl ? numIdEl.getAttributeNS(W_NS, 'val') : null;
-        const ilvl = ilvlEl ? (ilvlEl.getAttributeNS(W_NS, 'val') || '0') : '0';
+        const numId = numIdEl ? (numIdEl.getAttributeNS(W_NS, 'val') || numIdEl.getAttribute('w:val') || numIdEl.getAttribute('val')) : null;
+        const ilvl = ilvlEl ? (ilvlEl.getAttributeNS(W_NS, 'val') || ilvlEl.getAttribute('w:val') || ilvlEl.getAttribute('val') || '0') : '0';
 
         if (numId && numberingInfo.numMap[numId]) {
           const abId = numberingInfo.numMap[numId];
@@ -603,11 +610,7 @@ async function extractScopeFromDocx(arrayBuffer) {
 
               prefixText = `${formattedPrefix} `;
             }
-          } else {
-            prefixText = '• ';
           }
-        } else {
-          prefixText = '• ';
         }
       }
     }
@@ -801,9 +804,14 @@ async function extractScopeFromDocx(arrayBuffer) {
 
       if (/^T\.4\.\d+$/i.test(txt)) continue;
 
-      let c = txt.replace(/^[•\-\*]\s+/, '').trim();
-      if (c && !['-', '–', '—', 'tidak ada', 'nihil'].includes(c.toLowerCase())) {
-        t41Items32.push(c);
+      // Memecah teks jika terdapat penomoran manual berurutan dalam satu paragraf (misal "1. ... 2. ...")
+      const subParts = txt.split(/(?:\s+|^)(?:[•\-\*]|\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+/).filter(Boolean);
+      for (const sp of subParts) {
+        let c = sp.replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+        c = c.replace(/[;\.]\s*$/, '').trim();
+        if (c && !['-', '–', '—', 'tidak ada', 'nihil'].includes(c.toLowerCase())) {
+          t41Items32.push(c);
+        }
       }
     }
   }
@@ -814,11 +822,15 @@ async function extractScopeFromDocx(arrayBuffer) {
   ];
 
   const merged32Strings = [...t41Items32, ...DEFAULT_T42_ITEMS];
-  const paragraphs32 = merged32Strings.map(text => ({
-    runs: [{ text: '- ' + text, bold: false, italic: false }],
-    level: 0,
-    isCategory: false
-  }));
+  const paragraphs32 = merged32Strings.map(text => {
+    const cleanT = text.replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+    return {
+      runs: [{ text: '- ' + cleanT, bold: false, italic: false }],
+      level: 0,
+      isCategory: false,
+      isSection32: true
+    };
+  });
 
   applyStandardizedPunctuation(paragraphs32);
   applyPuebiAndForeignFormatting(finalDocxParagraphs);
@@ -1042,9 +1054,9 @@ function parseScopeTokensRich(tokens) {
   const t41Items32 = [];
   if (startIdx12 !== -1) {
     let contentStart12 = -1;
-    for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 15); i++) {
+    for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 25); i++) {
       const t = tokens[i].str.trim();
-      if (/1\.2/i.test(t) || /fungsi/i.test(t) || /tidak/i.test(t) || /diuji/i.test(t) || /uji/i.test(t) || ['-', '–', '—', ':'].includes(t)) {
+      if (/1\.2/i.test(t) || /fungsi/i.test(t) || /yang/i.test(t) || /tidak/i.test(t) || /diuji/i.test(t) || /uji/i.test(t) || /cakupan/i.test(t) || /adapun/i.test(t) || /adalah/i.test(t) || /sebagai/i.test(t) || /berikut/i.test(t) || ['-', '–', '—', ':'].includes(t)) {
         continue;
       }
       contentStart12 = i;
@@ -1079,15 +1091,14 @@ function parseScopeTokensRich(tokens) {
       let fullStr12 = filtered12.join(' ').trim();
       fullStr12 = fullStr12.replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
       if (fullStr12 && !['-', '–', '—', 'tidak ada', 'nihil', '- -'].includes(fullStr12.toLowerCase())) {
-        const lines = fullStr12.split(/\r?\n/);
-        for (const line of lines) {
-          let cleanL = line.trim().replace(/^[•\-\*]\s+/, '');
-          if (cleanL && !['-', '–', '—'].includes(cleanL)) {
+        // Pecah berdasarkan baris baru atau pola penomoran/bullet (misal '1. ... 2. ...')
+        const subParts = fullStr12.split(/(?:\r?\n|(?:\s+|^)(?:[•\-\*]|\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)/).filter(Boolean);
+        for (const sp of subParts) {
+          let cleanL = sp.trim().replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+          cleanL = cleanL.replace(/[;\.]\s*$/, '').trim();
+          if (cleanL && !['-', '–', '—', 'tidak ada', 'nihil'].includes(cleanL.toLowerCase())) {
             t41Items32.push(cleanL);
           }
-        }
-        if (t41Items32.length === 0 && fullStr12) {
-          t41Items32.push(fullStr12.replace(/^[•\-\*]\s+/, ''));
         }
       }
     }
@@ -1099,11 +1110,15 @@ function parseScopeTokensRich(tokens) {
   ];
 
   const merged32Strings = [...t41Items32, ...DEFAULT_T42_ITEMS];
-  const paragraphs32 = merged32Strings.map(text => ({
-    runs: [{ text: '- ' + text, bold: false, italic: false }],
-    level: 0,
-    isCategory: false
-  }));
+  const paragraphs32 = merged32Strings.map(text => {
+    const cleanT = text.replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+    return {
+      runs: [{ text: '- ' + cleanT, bold: false, italic: false }],
+      level: 0,
+      isCategory: false,
+      isSection32: true
+    };
+  });
 
   applyStandardizedPunctuation(paragraphs32);
   applyPuebiAndForeignFormatting(paragraphs);
@@ -1193,55 +1208,113 @@ function formatParagraphEnding(paragraph, suffix) {
 // STANDARISASI PUEBI & CETAK MIRING (ITALIC) KATA/ISTILAH ASING
 // ---------------------------------------------------------------------------
 
-const FOREIGN_PHRASES = [
-  'User Acceptance Test', 'System Integration Testing', 'Learning Management System',
+// Muat Kamus Komprehensif dari libs/dictionary.js jika tersedia
+if (typeof T42_DICT === 'undefined' && typeof require !== 'undefined') {
+  try {
+    globalThis.T42_DICT = require('./libs/dictionary.js');
+  } catch (e) {}
+}
+
+const FOREIGN_PHRASES = (typeof T42_DICT !== 'undefined' && T42_DICT.FOREIGN_PHRASES) || [
+  'User Acceptance Testing', 'User Acceptance Test',
+  'System Integration Testing', 'System Integration Test',
+  'Learning Management System', 'Content Management System',
+  'role-based access control', 'disaster recovery center',
+  'disaster recovery plan', 'business continuity plan',
+  'business as usual', 'service level agreement',
   'single sign-on', 'user-friendly', 'joint audit', 'exit meeting',
   'server development', 'server production', 'server staging',
-  'real-time', 'e-learning', 'unit test', 'smoke test', 'stress test',
-  'load test', 'regression test', 'data warehouse', 'batch processing',
-  'service level agreement', 'front-end', 'back-end', 'full-stack',
-  'end-to-end', 'pull request', 'merge request', 'code review',
-  'health check', 'high availability', 'load balancer', 'disaster recovery'
+  'real-time', 'real time', 'e-learning', 'data warehouse', 'batch processing',
+  'batch process', 'batch job', 'end of day', 'end-of-day', 'cut off', 'cut-off',
+  'unit testing', 'unit test', 'smoke testing', 'smoke test',
+  'stress testing', 'stress test', 'load testing', 'load test',
+  'regression testing', 'regression test', 'penetration testing', 'penetration test',
+  'security testing', 'security test', 'performance testing', 'performance test',
+  'front-end', 'front end', 'back-end', 'back end', 'full-stack', 'full stack',
+  'end-to-end', 'end to end', 'pull request', 'merge request', 'code review',
+  'health check', 'high availability', 'load balancer', 'disaster recovery',
+  'user login', 'user guide', 'user manual', 'user management', 'user access', 'user interface',
+  'audit trail', 'audit log', 'test case', 'test cases', 'test script', 'test scripts',
+  'test scenario', 'test scenarios', 'test data', 'negative test', 'negative testing',
+  'positive test', 'positive testing', 'maker checker', 'maker-checker',
+  'back office', 'front office', 'back-office', 'front-office',
+  'data dictionary', 'source code', 'change request', 'release note', 'release notes',
+  'bug fix', 'bug fixing', 'root cause analysis', 'push notification',
+  'third party', 'third-party', 'error handling', 'read only', 'read-only'
 ];
 
-const FOREIGN_WORDS = new Set([
-  'input', 'output', 'storage', 'client', 'server', 'existing', 'upload',
-  'download', 'view', 'file', 'deploy', 'update', 'bugs', 'bug', 'review',
+const FOREIGN_WORDS = (typeof T42_DICT !== 'undefined' && T42_DICT.FOREIGN_WORDS) || new Set([
+  'input', 'inputs', 'output', 'outputs', 'storage', 'client', 'clients', 'server', 'servers',
+  'existing', 'upload', 'uploads', 'uploaded', 'uploading', 'download', 'downloads', 'downloaded', 'downloading',
+  'view', 'views', 'viewed', 'viewing', 'preview', 'previews', 'file', 'files', 'deploy', 'deployed', 'deployment',
+  'update', 'updates', 'updated', 'updating', 'bugs', 'bug', 'review', 'reviews',
   'thumbnail', 'minisite', 'responsive', 'tools', 'tool', 'online', 'offline',
-  'dashboard', 'query', 'database', 'staging', 'testing', 'tester', 'developer',
-  'development', 'framework', 'error', 'field', 'dropdown', 'pop-up', 'popup',
-  'login', 'logout', 'flag', 'default', 'header', 'footer',
-  'cookie', 'session', 'cache', 'bypass', 'patch', 'commit', 'merge', 'branch',
-  'master', 'endpoint', 'payload', 'token', 'request', 'response', 'log',
-  'logging', 'audit', 'runner', 'script', 'syntax', 'render', 'mock', 'null',
-  'string', 'boolean', 'integer', 'float', 'array', 'object', 'list', 'table',
-  'record', 'row', 'column', 'card', 'badge', 'modal', 'tooltip', 'layout',
-  'interface', 'gateway', 'router', 'network', 'traffic', 'engine', 'scheduler',
-  'trigger', 'cron', 'job', 'queue', 'worker', 'daemon', 'memory', 'disk', 'cpu',
-  'host', 'domain', 'url', 'cloud', 'cluster', 'node', 'instance', 'container',
-  'docker', 'pod', 'pipeline', 'release', 'tag', 'issue', 'ticket', 'defect',
-  'enhancement', 'feature', 'hotfix', 'rollback', 'revert', 'push', 'pull',
-  'fetch', 'rebase', 'stash', 'diff', 'remote', 'local', 'repo', 'repository',
-  'build', 'compile', 'debug', 'trace', 'profiling', 'benchmark', 'metric',
-  'alert', 'monitor', 'uptime', 'downtime', 'failover', 'backup', 'restore',
+  'dashboard', 'dashboards', 'query', 'queries', 'database', 'databases', 'db',
+  'staging', 'production', 'development', 'testing', 'tested', 'tester', 'testers', 'developer', 'developers',
+  'framework', 'error', 'errors', 'field', 'fields', 'dropdown', 'dropdowns', 'pop-up', 'popup', 'popups',
+  'login', 'logout', 'flag', 'flags', 'default', 'defaults', 'header', 'headers', 'footer', 'footers',
+  'cookie', 'cookies', 'session', 'sessions', 'cache', 'caches', 'bypass', 'bypassed', 'patch', 'patches',
+  'commit', 'commits', 'merge', 'merges', 'branch', 'branches', 'master',
+  'endpoint', 'endpoints', 'payload', 'payloads', 'token', 'tokens', 'request', 'requests',
+  'response', 'responses', 'log', 'logs', 'logging', 'audit', 'audits', 'runner', 'runners',
+  'script', 'scripts', 'syntax', 'render', 'rendered', 'mock', 'mocks', 'null',
+  'string', 'boolean', 'integer', 'float', 'array', 'object', 'objects', 'list', 'lists', 'table', 'tables',
+  'record', 'records', 'row', 'rows', 'column', 'columns', 'card', 'cards', 'badge', 'badges',
+  'modal', 'modals', 'tooltip', 'tooltips', 'layout', 'layouts',
+  'interface', 'interfaces', 'gateway', 'gateways', 'router', 'routers', 'network', 'traffic',
+  'engine', 'engines', 'scheduler', 'schedulers', 'trigger', 'triggers', 'cron', 'job', 'jobs',
+  'queue', 'queues', 'worker', 'workers', 'daemon', 'memory', 'disk', 'cpu',
+  'host', 'hosts', 'domain', 'domains', 'url', 'urls', 'cloud', 'cluster', 'node', 'nodes',
+  'instance', 'instances', 'container', 'containers', 'docker', 'pod', 'pods',
+  'pipeline', 'pipelines', 'release', 'releases', 'tag', 'tags', 'issue', 'issues',
+  'ticket', 'tickets', 'defect', 'defects', 'enhancement', 'feature', 'features',
+  'hotfix', 'rollback', 'revert', 'push', 'pull', 'fetch', 'rebase', 'stash', 'diff',
+  'remote', 'local', 'repo', 'repository', 'build', 'builds', 'compile', 'debug',
+  'trace', 'profiling', 'benchmark', 'metric', 'metrics', 'alert', 'alerts',
+  'monitor', 'monitors', 'uptime', 'downtime', 'failover', 'backup', 'backups', 'restore',
   'firewall', 'vpn', 'ssl', 'tls', 'certificate', 'encryption', 'decryption',
-  'hash', 'salt', 'auth', 'authentication', 'authorization', 'credential',
-  'permission', 'role', 'user', 'admin', 'superadmin', 'guest', 'tenant',
-  'workspace', 'account', 'profile', 'setting', 'config', 'configuration',
-  'env', 'variable', 'secret', 'key', 'value', 'param', 'argument', 'option',
-  'command', 'template', 'theme', 'style', 'font', 'icon', 'asset',
-  'image', 'video', 'audio', 'attachment', 'folder', 'directory', 'path', 'link',
-  'route', 'service', 'microservice', 'monolith', 'socket', 'packet', 'middleware',
-  'interceptor', 'handler', 'controller', 'model', 'entity', 'schema', 'migration',
-  'seed', 'factory', 'fixture', 'test', 'coverage', 'stub', 'spy', 'assertion',
-  'expectation', 'artifact', 'sandbox', 'email', 'e-mail',
-  'approve', 'approval', 'submit', 'submission', 'export', 'import', 'reset',
-  'click', 'check', 'cancel', 'delete', 'generate', 'refresh', 'sync', 'synchronize',
-  'filter', 'search', 'print', 'preview', 'scan', 'edit', 'connect', 'disconnect',
-  'install', 'uninstall', 'setup', 'guide', 'manual'
+  'hash', 'salt', 'auth', 'authentication', 'authorization', 'credential', 'credentials',
+  'permission', 'permissions', 'role', 'roles', 'user', 'users', 'admin', 'admins', 'superadmin',
+  'guest', 'tenant', 'workspace', 'account', 'accounts', 'profile', 'profiles',
+  'setting', 'settings', 'config', 'configs', 'configuration', 'configurations',
+  'env', 'variable', 'variables', 'secret', 'secrets', 'key', 'keys', 'value', 'values',
+  'param', 'params', 'argument', 'arguments', 'option', 'options', 'command', 'commands',
+  'template', 'templates', 'theme', 'themes', 'style', 'styles', 'font', 'fonts', 'icon', 'icons',
+  'asset', 'assets', 'image', 'images', 'video', 'videos', 'audio', 'attachment', 'attachments',
+  'folder', 'folders', 'directory', 'directories', 'path', 'paths', 'link', 'links',
+  'route', 'routes', 'service', 'services', 'microservice', 'microservices', 'monolith',
+  'socket', 'packet', 'middleware', 'interceptor', 'handler', 'handlers', 'controller', 'controllers',
+  'model', 'models', 'entity', 'entities', 'schema', 'schemas', 'migration', 'migrations',
+  'seed', 'factory', 'fixture', 'test', 'tests', 'coverage', 'stub', 'spy', 'assertion',
+  'expectation', 'artifact', 'artifacts', 'sandbox', 'email', 'e-mail', 'mail',
+  'approve', 'approves', 'approved', 'approval', 'approvals',
+  'submit', 'submits', 'submitted', 'submission', 'submissions',
+  'export', 'exports', 'exported', 'import', 'imports', 'imported',
+  'reset', 'resets', 'click', 'check', 'checks', 'cancel', 'cancels', 'cancelled',
+  'delete', 'deletes', 'deleted', 'generate', 'generates', 'generated',
+  'refresh', 'refreshes', 'refreshed', 'sync', 'syncs', 'synced', 'synchronize', 'synchronized',
+  'filter', 'filters', 'search', 'searches', 'print', 'prints', 'printed', 'preview', 'previews',
+  'scan', 'scans', 'scanned', 'edit', 'edits', 'edited', 'connect', 'disconnect',
+  'install', 'uninstall', 'setup', 'guide', 'guides', 'manual', 'manuals',
+  'item', 'items', 'batch', 'batches', 'channel', 'channels', 'draft', 'drafts',
+  'flow', 'flows', 'workflow', 'workflows', 'form', 'forms',
+  'screen', 'screens', 'screenshot', 'screenshots',
+  'button', 'buttons', 'checkbox', 'checkboxes', 'toggle', 'toggles', 'tab', 'tabs',
+  'case', 'cases', 'scenario', 'scenarios', 'step', 'steps',
+  'dummy', 'mockup', 'mock-up', 'mandatory', 'optional', 'timeout', 'timeouts',
+  'realtime', 'backend', 'frontend', 'fullstack', 'cutoff',
+  'password', 'passwords', 'passcode', 'username', 'usernames',
+  'sign-in', 'sign-out', 'signin', 'signout', 'signup', 'sign-up',
+  'maker', 'checker', 'approver', 'signer', 'handling', 'limit', 'limits',
+  'level', 'levels', 'third-party', 'penetration', 'security',
+  'code', 'codes', 'source', 'sources', 'overview', 'summary', 'notes', 'note',
+  'details', 'action', 'actions', 'event', 'events', 'state', 'states',
+  'scope', 'scopes', 'rule', 'rules', 'device', 'devices', 'platform', 'platforms',
+  'browser', 'browsers', 'mobile', 'desktop', 'web', 'website', 'websites',
+  'app', 'apps', 'application', 'applications', 'notification', 'notifications'
 ]);
 
-const ID_STOPWORDS = new Set([
+const ID_STOPWORDS = (typeof T42_DICT !== 'undefined' && T42_DICT.ID_STOPWORDS) || new Set([
   'ke', 'di', 'dari', 'pada', 'untuk', 'dan', 'atau', 'serta', 'dengan',
   'oleh', 'ini', 'itu', 'yang', 'akan', 'telah', 'sudah', 'belum', 'tidak',
   'bukan', 'ada', 'bisa', 'dapat', 'harus', 'jika', 'bila', 'maka', 'karena',
@@ -1262,7 +1335,10 @@ const ID_STOPWORDS = new Set([
   'validitas', 'orang', 'bagian', 'manajemen', 'program', 'kualitas',
   'personil', 'durasi', 'target', 'jaringan', 'tugas', 'tanggung', 'jawab',
   'satuan', 'kerja', 'koordinator', 'air', 'cat', 'buku', 'tali', 'pasar',
-  'kantor', 'desa', 'kota', 'parameter', 'media', 'berkas'
+  'kantor', 'desa', 'kota', 'parameter', 'media', 'berkas',
+  'per', 'hari', 'denda', 'perhitungan', 'pertama', 'kali', 'eksternal', 'internal',
+  'dilakukan', 'terkait', 'dokumen', 'ketentuan', 'kebijakan', 'aturan', 'seluruh',
+  'semua', 'tiap', 'setiap'
 ]);
 
 /**
@@ -1289,11 +1365,24 @@ function formatPuebiAndForeignText(text) {
   const regStrip = new RegExp(`\\b(${prefixes})[\\s\\-]+(${roots})(?:[\\s\\-]+(${suffixes}))?\\b`, 'gi');
   text = text.replace(regStrip, (m, p1, p2, p3) => p3 ? `${p1}-<i>${p2}</i>-${p3}` : `${p1}-<i>${p2}</i>`);
 
-  // 4. Frasa asing multi-word (User Acceptance Test, single sign-on, joint audit, dll.)
-  for (const phrase of FOREIGN_PHRASES) {
+  // 4. Frasa asing multi-word di luar tag <i> (User Acceptance Test, single sign-on, dll.)
+  const sortedPhrases = [...FOREIGN_PHRASES].sort((a, b) => b.length - a.length);
+  for (const phrase of sortedPhrases) {
     const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const reg = new RegExp(`\\b${escaped}\\b`, 'gi');
-    text = text.replace(reg, (m) => `<i>${m}</i>`);
+    const parts = text.split(/(<[^>]+>)/);
+    let insideI = false;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.toLowerCase() === '<i>') {
+        insideI = true;
+      } else if (p.toLowerCase() === '</i>') {
+        insideI = false;
+      } else if (!insideI && !p.startsWith('<')) {
+        parts[i] = p.replace(reg, (m) => `<i>${m}</i>`);
+      }
+    }
+    text = parts.join('');
   }
 
   // 5. Kata asing tunggal di luar tag <i>
@@ -1306,6 +1395,13 @@ function formatPuebiAndForeignText(text) {
     // Kata stopwords Indonesia tetap tegak
     if (ID_STOPWORDS.has(low)) {
       return word;
+    }
+    // Kata ulang istilah asing dengan tanda hubung (item-item, file-file, bug-bug)
+    if (word.includes('-')) {
+      const parts = low.split('-');
+      if (parts.length === 2 && parts[0] === parts[1] && FOREIGN_WORDS.has(parts[0])) {
+        return `<i>${word}</i>`;
+      }
     }
     // Istilah asing dicetak miring
     if (FOREIGN_WORDS.has(low)) {
@@ -1419,16 +1515,16 @@ function stripLeadingPrefixFromRuns(runs) {
 }
 
 /**
- * Render runs ke HTML dengan tag <b> dan <i>
+ * Render runs ke HTML dengan font Bookman Old Style 10pt dan tag format
  */
 function renderRunsToHtml(runs) {
   let html = '';
   for (const r of runs) {
     let t = escapeHtml(r.text);
-    if (r.bold && r.italic) t = `<b><i>${t}</i></b>`;
-    else if (r.bold) t = `<b>${t}</b>`;
-    else if (r.italic) t = `<i>${t}</i>`;
-    html += t;
+    let spanStyle = "font-family: 'Bookman Old Style', serif; font-size: 10.0pt; line-height: 1.15; mso-ascii-font-family: 'Bookman Old Style'; mso-hansi-font-family: 'Bookman Old Style'; mso-bidi-font-family: 'Bookman Old Style';";
+    if (r.bold) spanStyle += " font-weight: bold;";
+    if (r.italic) spanStyle += " font-style: italic;";
+    html += `<span style="${spanStyle}">${t}</span>`;
   }
   return html;
 }
@@ -1440,7 +1536,8 @@ function renderRunsToHtml(runs) {
 function convertParagraphsToNativeWordHtml(paragraphs) {
   if (!paragraphs || paragraphs.length === 0) return '';
 
-  let html = '<div style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15;">\n';
+  const baseFont = "font-family: 'Bookman Old Style', serif; font-size: 10.0pt; line-height: 1.15; mso-ascii-font-family: 'Bookman Old Style'; mso-hansi-font-family: 'Bookman Old Style'; mso-bidi-font-family: 'Bookman Old Style';";
+  let html = `<div style="${baseFont}">\n`;
 
   let inOl = false;
   let inSubOl = false;
@@ -1460,68 +1557,84 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
     }
   }
 
+  let inCategoryGroup = false;
+  let isUnderSection32 = (currentActiveTab === '32');
+
   for (let i = 0; i < paragraphs.length; i++) {
     const p = paragraphs[i];
-    const fullText = (p.runs || []).map(r => r.text).join('').trim();
+    const rawRuns = p.runs || p;
+    const fullText = (rawRuns || []).map(r => r.text).join('').trim();
     if (!fullText) continue;
 
+    const cleanText = fullText.replace(/^[•\-\*]\s+/, '').trim();
+
     // 1. Judul Bagian Utama (misal: "3.1. Fungsi-fungsi yang diuji" atau "3.2. ...")
-    if (p.isCategory && /^3\.[12]\./.test(fullText)) {
+    if (p.isCategory && /^3\.[12]\./.test(cleanText)) {
       closeOl();
-      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; font-weight: bold; margin: 6px 0 2px 0;">${renderRunsToHtml(p.runs)}</p>\n`;
+      inCategoryGroup = false;
+      if (/^3\.2\./.test(cleanText)) {
+        isUnderSection32 = true;
+      } else if (/^3\.1\./.test(cleanText)) {
+        isUnderSection32 = false;
+      }
+      html += `<p style="${baseFont} font-weight: bold; margin: 6px 0 2px 0;">${renderRunsToHtml(rawRuns)}</p>\n`;
       continue;
     }
 
-    // 2. Header Kategori tanpa nomor (misal: "Input:", "Proses:", "Output:")
+    // 2. Deteksi Header Kategori (misal: "Fungsi Input", "Fungsi Proses", "Input:", dst.)
     const isCategoryHeader = p.isCategory ||
-      /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
-      (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
+      /^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+      (cleanText.endsWith(':') && cleanText.split(' ').length <= 3 && !/^\d+\./.test(cleanText));
 
-    if (isCategoryHeader && !/^\d+\./.test(fullText)) {
-      closeOl();
-      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; font-weight: bold; margin: 4px 0 2px 0;">${renderRunsToHtml(p.runs)}</p>\n`;
-      continue;
-    }
+    // 3. Deteksi Poin 3.2: di Tab 3.2, di bawah subbab 3.2, ditandai isSection32, atau bertanda -
+    const isSection32Item = (isUnderSection32 || p.isSection32 || /^[•\-\*]\s+/.test(fullText)) && !isCategoryHeader;
 
-    // 3. Item Poin 3.2 dengan tanda strip / dash (hanging indent rapi Word)
-    const isDashItem = /^[•\-\*]\s+/.test(fullText) && (p.level === 0 || /^3\.2/i.test(fullText));
-    if (isDashItem && !/^[•\-\*]\s*\d+[\.\)]/.test(fullText) && !/^[•\-\*]\s*[a-zA-Z][\.\)]/.test(fullText)) {
-      closeOl();
-      const stripped = stripLeadingPrefixFromRuns(p.runs);
-      const symbol = fullText.startsWith('•') ? '•' : '-';
-      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0; margin-left: 18pt; text-indent: -18pt;">${symbol} &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
-      continue;
-    }
+    const hasExplicitNumber = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(fullText);
+    const hasExplicitLetter = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
 
-    // 4. Deteksi Level: Sub-poin (a., b., c.) vs Poin Utama (1., 2., 3.)
-    const hasNumberPrefix = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(fullText);
-    const hasLetterPrefix = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
-
-    const isSubLetter = hasLetterPrefix || (p.level >= 1 && !hasNumberPrefix && !isCategoryHeader);
-    const isNumberedItem = hasNumberPrefix || (!isSubLetter && !isCategoryHeader && p.level === 0);
-
-    if (isSubLetter) {
-      // Sub-poin lettered (a., b., c.)
+    if (isCategoryHeader) {
+      closeSubOl();
       if (!inOl) {
-        html += '<ol style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 24px;">\n';
+        html += `<ol style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
+        inOl = true;
+      }
+      const stripped = stripLeadingPrefixFromRuns(rawRuns);
+      html += `  <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}\n`;
+      html += `    <ol type="a" style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
+      inSubOl = true;
+      inCategoryGroup = true;
+      continue;
+    }
+
+    if (isSection32Item) {
+      closeOl();
+      inCategoryGroup = false;
+      const stripped = stripLeadingPrefixFromRuns(rawRuns);
+      html += `<p style="${baseFont} margin: 0 0 2px 0; margin-left: 18pt; text-indent: -18pt;">- &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
+      continue;
+    }
+
+    if (inCategoryGroup || hasExplicitLetter || (p.level >= 1 && !hasExplicitNumber)) {
+      // Sub-poin lettered di bawah kategori atau tingkat 1 (a., b., c.)
+      if (!inOl) {
+        html += `<ol style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
         inOl = true;
       }
       if (!inSubOl) {
-        html += '    <ol type="a" style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 24px;">\n';
+        html += `    <ol type="a" style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
         inSubOl = true;
       }
-      const stripped = stripLeadingPrefixFromRuns(p.runs);
-      html += `      <li style="font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
-    } else if (isNumberedItem) {
+      const stripped = stripLeadingPrefixFromRuns(rawRuns);
+      html += `      <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+    } else if (hasExplicitNumber || p.level === 0) {
       // Poin utama nomor (1., 2., 3.)
       closeSubOl();
+      inCategoryGroup = false;
       if (!inOl) {
-        html += '<ol style="font-family: \'Bookman Old Style\', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 24px;">\n';
+        html += `<ol style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
         inOl = true;
       }
-      const stripped = stripLeadingPrefixFromRuns(p.runs);
-
-      // Cek apakah paragraf berikutnya adalah sub-poin dari item ini
+      const stripped = stripLeadingPrefixFromRuns(rawRuns);
       const nextP = paragraphs[i + 1];
       const nextFullText = nextP ? (nextP.runs || []).map(r => r.text).join('').trim() : '';
       const nextHasLetter = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(nextFullText);
@@ -1529,15 +1642,14 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
       const nextIsSub = nextP && (nextHasLetter || (nextP.level >= 1 && !nextHasNumber && !nextP.isCategory));
 
       if (nextIsSub) {
-        // Biarkan <li> tetap terbuka untuk menampung nested <ol type="a">
-        html += `  <li style="font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}\n`;
+        html += `  <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}\n`;
       } else {
-        html += `  <li style="font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+        html += `  <li style="${baseFont} margin-bottom: 2px;">${renderRunsToHtml(stripped.runs)}</li>\n`;
       }
     } else {
-      // Paragraf biasa di luar list
       closeOl();
-      html += `<p style="font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0;">${renderRunsToHtml(p.runs)}</p>\n`;
+      inCategoryGroup = false;
+      html += `<p style="${baseFont} margin: 0 0 2px 0;">${renderRunsToHtml(rawRuns)}</p>\n`;
     }
   }
 
@@ -1550,9 +1662,41 @@ btnCopy.addEventListener('click', async () => {
   const plainText = getEditorPlainText().trim();
   if (!plainText) return;
 
-  // Generate clean Native Word Auto-List HTML
+  // Pastikan ejaan PUEBI, cetak miring, dan tanda baca terstandarisasi sebelum disalin
+  saveEditorChangesToCurrentTab();
+  applyStandardizedPunctuation(currentScope31);
+  applyStandardizedPunctuation(currentScope32);
+  applyPuebiAndForeignFormatting(currentScope31);
+  applyPuebiAndForeignFormatting(currentScope32);
+
+  // Generate clean Native Word Auto-List HTML dengan font baku Bookman Old Style 10pt
   const paragraphs = getParagraphsFromEditor();
-  const exportHtml = convertParagraphsToNativeWordHtml(paragraphs);
+  const innerHtml = convertParagraphsToNativeWordHtml(paragraphs);
+
+  const exportHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: "Bookman Old Style";
+  }
+  body, div, p, ol, li, span {
+    font-family: "Bookman Old Style", serif !important;
+    font-size: 10.0pt !important;
+    line-height: 1.15 !important;
+    mso-ascii-font-family: "Bookman Old Style" !important;
+    mso-hansi-font-family: "Bookman Old Style" !important;
+    mso-bidi-font-family: "Bookman Old Style" !important;
+  }
+</style>
+</head>
+<body>
+<!--StartFragment-->
+${innerHtml}
+<!--EndFragment-->
+</body>
+</html>`;
 
   try {
     if (navigator.clipboard && navigator.clipboard.write) {
@@ -1614,6 +1758,135 @@ btnDownloadTxt.addEventListener('click', () => {
   showToast("File .TXT berhasil didownload! 📥");
 });
 
+// Cetak / Ekspor PDF Resmi Laporan Ruang Lingkup
+if (btnPrintPdf) {
+  btnPrintPdf.addEventListener('click', () => {
+    saveEditorChangesToCurrentTab();
+    applyStandardizedPunctuation(currentScope31);
+    applyStandardizedPunctuation(currentScope32);
+    applyPuebiAndForeignFormatting(currentScope31);
+    applyPuebiAndForeignFormatting(currentScope32);
+
+    const docTitle = currentInputFile ? `Ruang Lingkup SIT - ${currentInputFile.name.replace(/\.[^/.]+$/, '')}` : 'Laporan Hasil Pengujian SIT';
+    const html31 = convertParagraphsToNativeWordHtml(currentScope31);
+    const html32 = convertParagraphsToNativeWordHtml(currentScope32, true);
+
+    const printHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${escapeHtml(docTitle)}</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 2.5cm 2.5cm 2.5cm 2.5cm;
+  }
+  body {
+    font-family: 'Bookman Old Style', serif;
+    font-size: 10pt;
+    line-height: 1.15;
+    color: #1a1a1a;
+    margin: 0;
+    padding: 24px;
+    background: #fff;
+  }
+  .doc-header {
+    text-align: center;
+    font-weight: bold;
+    font-size: 12pt;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+    border-bottom: 2px solid #222;
+    padding-bottom: 8px;
+  }
+  .chapter-title {
+    font-size: 11pt;
+    font-weight: bold;
+    margin-top: 16px;
+    margin-bottom: 8px;
+  }
+  .intro-text {
+    margin-bottom: 12px;
+    text-align: justify;
+  }
+  table.t42-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    margin-bottom: 16px;
+  }
+  table.t42-table th, table.t42-table td {
+    border: 1px solid #444;
+    padding: 8px 10px;
+    vertical-align: top;
+    font-size: 10pt;
+    line-height: 1.15;
+  }
+  table.t42-table td.col-header {
+    width: 28%;
+    font-weight: bold;
+    background-color: #f7f9fa;
+  }
+  table.t42-table td.col-content {
+    width: 72%;
+  }
+  ol {
+    margin: 0;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 2px;
+  }
+  @media print {
+    body {
+      padding: 0;
+    }
+    .no-print {
+      display: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom: 16px; padding: 12px 16px; background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+    <div><strong>Preview Dokumen PDF:</strong> Gunakan menu printer browser untuk menyimpan sebagai <strong>Save as PDF</strong>.</div>
+    <button onclick="window.print()" style="background: #0284c7; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer;">Cetak / Simpan PDF</button>
+  </div>
+  <div class="doc-header">Laporan Hasil Pengujian SIT</div>
+  <div class="chapter-title">3. RUANG LINGKUP PENGUJIAN</div>
+  <div class="intro-text">Sistem telah diuji pada tahap <i>System Integration Testing</i> (SIT) dengan rincian fungsi sebagai berikut:</div>
+
+  <table class="t42-table">
+    <tr>
+      <td class="col-header">3.1. Fungsi-fungsi yang diuji</td>
+      <td class="col-content">
+        ${html31}
+      </td>
+    </tr>
+    <tr>
+      <td class="col-header">3.2. Fungsi-fungsi yang tidak diuji</td>
+      <td class="col-content">
+        ${html32}
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob([printHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank');
+    if (win) {
+      win.focus();
+      setTimeout(() => {
+        try { win.print(); } catch (e) {}
+      }, 500);
+    } else {
+      showToast("Pop-up diblokir browser, mohon izinkan pop-up untuk mencetak PDF! ⚠️");
+    }
+  });
+}
+
 // DOCX File Selection Handler (Template T.4.2)
 fileDocxInput.addEventListener('change', (e) => {
   if (!e.target.files || e.target.files.length === 0) return;
@@ -1627,8 +1900,8 @@ fileDocxInput.addEventListener('change', (e) => {
   showToast("Template T.4.2 siap untuk diinjeksi! 📄");
 });
 
-// Helper for cell paragraph injection
-function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs) {
+// Helper for cell paragraph injection with Word Native Auto-List numPr
+function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isSection32 = false) {
   const tcPr = targetCell.getElementsByTagNameNS(W_NS, "tcPr")[0];
   while (targetCell.firstChild) {
     targetCell.removeChild(targetCell.firstChild);
@@ -1637,9 +1910,77 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs) {
     targetCell.appendChild(tcPr);
   }
 
-  for (const pItem of paragraphs) {
-    const pRuns = pItem.runs || pItem;
-    const pLevel = typeof pItem.level !== 'undefined' ? pItem.level : 0;
+  // Cek apakah dokumen memiliki kategori bertingkat (misal "Fungsi Input", "Fungsi Proses", dll.)
+  const hasCategories = paragraphs.some(p => {
+    const t = ((p.runs || p) || []).map(r => r.text).join('').trim();
+    const clean = t.replace(/^[•\-\*]\s+/, '').trim();
+    return p.isCategory ||
+      /^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(t) ||
+      (clean.endsWith(':') && clean.split(' ').length <= 3 && !/^\d+\./.test(clean));
+  });
+
+  let inCategoryGroup = false;
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const pItem = paragraphs[i];
+    const rawRuns = pItem.runs || pItem;
+    const fullText = (rawRuns || []).map(r => r.text).join('').trim();
+    if (!fullText) continue;
+
+    const cleanText = fullText.replace(/^[•\-\*]\s+/, '').trim();
+
+    // Abaikan judul subbab jika ada (misal: "3.1. Fungsi-fungsi yang diuji")
+    if (pItem.isCategory && /^3\.[12]\./.test(cleanText)) {
+      inCategoryGroup = false;
+      continue;
+    }
+
+    let targetLevel = 0;
+    let leftTwips = "360";
+    let hangingTwips = "360";
+
+    if (isSection32) {
+      // Poin 3.2: Native Word Auto-List Bullet Dash (-)
+      targetLevel = 0;
+      leftTwips = "360";
+      hangingTwips = "360";
+    } else if (hasCategories) {
+      // Poin 3.1 Hierarki Kategori:
+      // 1. Fungsi Input, 2. Fungsi Proses, 3. Fungsi Output (ilvl 0: 1., 2., 3.) -> margin rapat natural (0 pt dari batas kiri sel)
+      // a. Sub-poin 1, b. Sub-poin 2, dst. (ilvl 1: a., b., c.) -> indent sejajar teks induk (18 pt / 0.63 cm)
+      const isCategoryHeader = pItem.isCategory ||
+        /^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+        (cleanText.endsWith(':') && cleanText.split(' ').length <= 3 && !/^\d+\./.test(cleanText));
+
+      const hasExplicitNumber = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(fullText);
+      const hasExplicitLetter = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
+
+      if (isCategoryHeader || hasExplicitNumber) {
+        targetLevel = 0;
+        leftTwips = "360";
+        hangingTwips = "360";
+        inCategoryGroup = true;
+      } else if (inCategoryGroup || hasExplicitLetter || pItem.level >= 1) {
+        targetLevel = 1;
+        leftTwips = "720";
+        hangingTwips = "360";
+      } else {
+        targetLevel = 0;
+        leftTwips = "360";
+        hangingTwips = "360";
+        inCategoryGroup = false;
+      }
+    } else {
+      // Flat list (tanpa kategori)
+      const isSub = pItem.level >= 1 || /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
+      targetLevel = isSub ? 1 : 0;
+      leftTwips = isSub ? "720" : "360";
+      hangingTwips = "360";
+    }
+
+    // Strip prefix teks manual agar tidak double numbering dengan Auto-List Word
+    const stripped = stripLeadingPrefixFromRuns(rawRuns);
+    const runsToRender = stripped.runs;
 
     const p = xmlDoc.createElementNS(W_NS, "w:p");
     const pPr = xmlDoc.createElementNS(W_NS, "w:pPr");
@@ -1647,16 +1988,47 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs) {
     pStyle.setAttributeNS(W_NS, "w:val", "TableParagraph");
     pPr.appendChild(pStyle);
 
-    if (pLevel > 0) {
-      const ind = xmlDoc.createElementNS(W_NS, "w:ind");
-      const leftTwips = pLevel === 1 ? "400" : (pLevel >= 2 ? "800" : "0");
-      ind.setAttributeNS(W_NS, "w:left", leftTwips);
-      pPr.appendChild(ind);
-    }
+    // Native Word Auto-List numPr
+    const numPr = xmlDoc.createElementNS(W_NS, "w:numPr");
+    const ilvl = xmlDoc.createElementNS(W_NS, "w:ilvl");
+    ilvl.setAttributeNS(W_NS, "w:val", String(targetLevel));
+    numPr.appendChild(ilvl);
+    const numIdEl = xmlDoc.createElementNS(W_NS, "w:numId");
+    numIdEl.setAttributeNS(W_NS, "w:val", String(numId));
+    numPr.appendChild(numIdEl);
+    pPr.appendChild(numPr);
+
+    const ind = xmlDoc.createElementNS(W_NS, "w:ind");
+    ind.setAttributeNS(W_NS, "w:left", leftTwips);
+    ind.setAttributeNS(W_NS, "w:hanging", hangingTwips);
+    pPr.appendChild(ind);
+
+    // Spacing: Line and paragraph spacing 1.15 lines (276 twips, auto line rule, before 0, after 0)
+    const spacing = xmlDoc.createElementNS(W_NS, "w:spacing");
+    spacing.setAttributeNS(W_NS, "w:line", "276");
+    spacing.setAttributeNS(W_NS, "w:lineRule", "auto");
+    spacing.setAttributeNS(W_NS, "w:before", "0");
+    spacing.setAttributeNS(W_NS, "w:after", "0");
+    pPr.appendChild(spacing);
+
+    // Set font style Bookman Old Style 10pt for paragraph mark
+    const pRPr = xmlDoc.createElementNS(W_NS, "w:rPr");
+    const rFontsP = xmlDoc.createElementNS(W_NS, "w:rFonts");
+    rFontsP.setAttributeNS(W_NS, "w:ascii", "Bookman Old Style");
+    rFontsP.setAttributeNS(W_NS, "w:hAnsi", "Bookman Old Style");
+    rFontsP.setAttributeNS(W_NS, "w:cs", "Bookman Old Style");
+    pRPr.appendChild(rFontsP);
+    const szP = xmlDoc.createElementNS(W_NS, "w:sz");
+    szP.setAttributeNS(W_NS, "w:val", "20");
+    pRPr.appendChild(szP);
+    const szCsP = xmlDoc.createElementNS(W_NS, "w:szCs");
+    szCsP.setAttributeNS(W_NS, "w:val", "20");
+    pRPr.appendChild(szCsP);
+    pPr.appendChild(pRPr);
 
     p.appendChild(pPr);
 
-    for (const runData of pRuns) {
+    for (const runData of runsToRender) {
       const r = xmlDoc.createElementNS(W_NS, "w:r");
       const rPr = xmlDoc.createElementNS(W_NS, "w:rPr");
 
@@ -1699,95 +2071,252 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs) {
 // ---------------------------------------------------------------------------
 // 4. INJECT INTO DOCX (Both Poin 3.1 & 3.2 with Preserved Bold / Italic Runs)
 // ---------------------------------------------------------------------------
-btnInjectDocx.addEventListener('click', async () => {
+
+// IndexedDB helper for saving docx buffer for PDF viewer
+function saveInjectedBufferToDB(buffer) {
+  return new Promise((resolve, reject) => {
+    try {
+      const timer = setTimeout(() => resolve(), 1500); // safety timeout
+      const req = indexedDB.open("T42ExportDB", 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains("docs")) {
+          db.createObjectStore("docs");
+        }
+      };
+      req.onsuccess = (e) => {
+        const db = e.target.result;
+        const tx = db.transaction("docs", "readwrite");
+        const store = tx.objectStore("docs");
+        store.put(buffer, "latestDocx");
+        tx.oncomplete = () => {
+          clearTimeout(timer);
+          try { db.close(); } catch (_) {}
+          resolve();
+        };
+        tx.onerror = () => {
+          clearTimeout(timer);
+          try { db.close(); } catch (_) {}
+          reject(tx.error);
+        };
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        resolve(); // jangan memblokir proses jika DB restricted di browser
+      };
+    } catch (err) {
+      resolve();
+    }
+  });
+}
+
+// Injeksi XML dan kembalikan Blob serta ArrayBuffer dokumen T.4.2
+async function generateInjectedDocx() {
   if (!currentDocxFile) {
-    alert("Silakan upload file template T.4.2 (.docx) terlebih dahulu.");
-    return;
+    throw new Error("Silakan upload file template T.4.2 (.docx) terlebih dahulu.");
   }
   const plainText = getEditorPlainText().trim();
   if (!plainText) {
-    alert("Tidak ada teks ruang lingkup yang bisa diinjeksi.");
-    return;
+    throw new Error("Tidak ada teks ruang lingkup yang bisa diinjeksi.");
   }
 
-  btnInjectDocx.disabled = true;
-  btnInjectDocx.textContent = "Sedang menginjeksi dokumen...";
+  saveEditorChangesToCurrentTab();
 
-  try {
-    saveEditorChangesToCurrentTab();
+  const arrayBuffer = await currentDocxFile.arrayBuffer();
+  const zip = await JSZip.loadAsync(arrayBuffer);
 
-    const arrayBuffer = await currentDocxFile.arrayBuffer();
-    const zip = await JSZip.loadAsync(arrayBuffer);
+  // Read word/document.xml
+  const docXmlStr = await zip.file("word/document.xml").async("text");
+  const parser = new DOMParser();
+  const xmlDoc = parser.parseFromString(docXmlStr, "application/xml");
 
-    // Read word/document.xml
-    const docXmlStr = await zip.file("word/document.xml").async("text");
-    const parser = new DOMParser();
-    const xmlDoc = parser.parseFromString(docXmlStr, "application/xml");
+  const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const tables = xmlDoc.getElementsByTagNameNS(W_NS, "tbl");
 
-    const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-    const tables = xmlDoc.getElementsByTagNameNS(W_NS, "tbl");
-
-    let targetCell31 = null;
-    let targetCell32 = null;
-    for (let t = 0; t < tables.length; t++) {
-      const tbl = tables[t];
-      const rows = tbl.getElementsByTagNameNS(W_NS, "tr");
-      for (let r = 0; r < rows.length; r++) {
-        const row = rows[r];
-        const cells = row.getElementsByTagNameNS(W_NS, "tc");
-        if (cells.length >= 2) {
-          const c1Text = (cells[0].textContent || "").trim();
-          if (c1Text.includes("tidak diuji")) {
-            targetCell32 = cells[1];
-          } else if (c1Text.includes("Fungsi-fungsi yang diuji") || c1Text.includes("yang diuji")) {
-            targetCell31 = cells[1];
-          }
+  let targetCell31 = null;
+  let targetCell32 = null;
+  for (let t = 0; t < tables.length; t++) {
+    const tbl = tables[t];
+    const rows = tbl.getElementsByTagNameNS(W_NS, "tr");
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      const cells = row.getElementsByTagNameNS(W_NS, "tc");
+      if (cells.length >= 2) {
+        const c1Text = (cells[0].textContent || "").trim();
+        if (c1Text.includes("tidak diuji")) {
+          targetCell32 = cells[1];
+        } else if (c1Text.includes("Fungsi-fungsi yang diuji") || c1Text.includes("yang diuji")) {
+          targetCell31 = cells[1];
         }
       }
     }
-
-    if (!targetCell31 && !targetCell32) {
-      throw new Error("Tidak menemukan sel 'Fungsi-fungsi yang diuji' atau 'tidak diuji' pada tabel dokumen T.4.2");
-    }
-
-    if (targetCell31 && currentScope31.length > 0) {
-      injectParagraphsToCell(xmlDoc, W_NS, targetCell31, currentScope31);
-    }
-    if (targetCell32 && currentScope32.length > 0) {
-      injectParagraphsToCell(xmlDoc, W_NS, targetCell32, currentScope32);
-    }
-
-    // Serialize and save back
-    const serializer = new XMLSerializer();
-    const newDocXml = serializer.serializeToString(xmlDoc);
-    zip.file("word/document.xml", newDocXml);
-
-    const updatedBlob = await zip.generateAsync({ type: "blob" });
-    const url = URL.createObjectURL(updatedBlob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Updated_${currentDocxFile.name}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    showToast("Dokumen T.4.2 (Poin 3.1 & 3.2) berhasil diinjeksi dengan rapi! 🎉");
-  } catch (err) {
-    console.error(err);
-    alert(`Gagal menginjeksi DOCX: ${err.message}`);
-  } finally {
-    btnInjectDocx.disabled = false;
-    btnInjectDocx.innerHTML = `
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-        <polyline points="7 10 12 15 17 10"></polyline>
-        <line x1="12" y1="15" x2="12" y2="3"></line>
-      </svg>
-      <span>Injeksi & Download File T.4.2 (.docx)</span>
-    `;
   }
-});
+
+  if (!targetCell31 && !targetCell32) {
+    throw new Error("Tidak menemukan sel 'Fungsi-fungsi yang diuji' atau 'tidak diuji' pada tabel dokumen T.4.2");
+  }
+
+  // Ekstrak atau daftarkan numId native Word Auto-List (Poin 3.1: 1. / a., Poin 3.2: - )
+  let numId31 = "999";
+  let numId32 = "998";
+
+  let numberingFile = zip.file("word/numbering.xml");
+  if (numberingFile) {
+    let numXmlStr = await numberingFile.async("text");
+
+    const absMatches = Array.from(numXmlStr.matchAll(/<w:abstractNum\s+[^>]*w:abstractNumId="([^"]+)"[\s\S]*?<\/w:abstractNum>/g));
+    let outlineAbsId = null;
+    let dashAbsId = null;
+
+    for (const m of absMatches) {
+      const absXml = m[0];
+      const absId = m[1];
+
+      // Periksa masing-masing level secara presisi di dalam blok <w:lvl>
+      const lvls = Array.from(absXml.matchAll(/<w:lvl\s+[^>]*w:ilvl="([^"]+)"[\s\S]*?<\/w:lvl>/g));
+      let lvl0Fmt = null, lvl0Txt = null;
+      let lvl1Fmt = null, lvl1Txt = null;
+
+      for (const l of lvls) {
+        if (l[1] === "0") {
+          lvl0Fmt = (l[0].match(/<w:numFmt\s+[^>]*w:val="([^"]+)"/) || [])[1];
+          lvl0Txt = (l[0].match(/<w:lvlText\s+[^>]*w:val="([^"]+)"/) || [])[1];
+        }
+        if (l[1] === "1") {
+          lvl1Fmt = (l[0].match(/<w:numFmt\s+[^>]*w:val="([^"]+)"/) || [])[1];
+          lvl1Txt = (l[0].match(/<w:lvlText\s+[^>]*w:val="([^"]+)"/) || [])[1];
+        }
+      }
+
+      // Prioritaskan abstractNum outline resmi (level 0 desimal 1., level 1 huruf a.)
+      if (!outlineAbsId && lvl0Fmt === "decimal" && lvl0Txt === "%1." && lvl1Fmt === "lowerLetter" && lvl1Txt === "%2.") {
+        outlineAbsId = absId;
+      }
+      // Prioritaskan abstractNum bullet dash resmi (level 0 bullet -)
+      if (!dashAbsId && lvl0Fmt === "bullet" && lvl0Txt === "-") {
+        dashAbsId = absId;
+      }
+    }
+
+    let extraAbstracts = '';
+    if (!outlineAbsId) {
+      outlineAbsId = "9999";
+      extraAbstracts += `<w:abstractNum w:abstractNumId="9999" w15:restartNumberingAfterBreak="0" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0" w:tplc="A3F09BCE"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl><w:lvl w:ilvl="1" w:tplc="04090019"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%2."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
+    }
+    if (!dashAbsId) {
+      dashAbsId = "9998";
+      extraAbstracts += `<w:abstractNum w:abstractNumId="9998"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
+    }
+
+    // Bersihkan entri num 999 dan 998 lama jika ada
+    numXmlStr = numXmlStr.replace(/<w:num\s+[^>]*w:numId="99[89]"[\s\S]*?<\/w:num>/g, '');
+    numXmlStr = numXmlStr.replace(/<w:abstractNum\s+[^>]*w:abstractNumId="999[89]"[\s\S]*?<\/w:abstractNum>/g, '');
+
+    // Daftarkan numId 999 (dengan startOverride=1 agar SELALU mulai dari 1.) dan numId 998 untuk dash
+    const newNum31 = `<w:num w:numId="999"><w:abstractNumId w:val="${outlineAbsId}"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`;
+    const newNum32 = `<w:num w:numId="998"><w:abstractNumId w:val="${dashAbsId}"/></w:num>`;
+
+    if (extraAbstracts && numXmlStr.includes("<w:num ")) {
+      numXmlStr = numXmlStr.replace("<w:num ", extraAbstracts + "<w:num ");
+    } else if (extraAbstracts) {
+      numXmlStr = numXmlStr.replace("</w:numbering>", extraAbstracts + "</w:numbering>");
+    }
+
+    numXmlStr = numXmlStr.replace("</w:numbering>", `${newNum31}${newNum32}</w:numbering>`);
+    zip.file("word/numbering.xml", numXmlStr);
+  } else {
+    // Jika template belum memiliki numbering.xml sama sekali
+    const newNumberingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:abstractNum w:abstractNumId="9999" w15:restartNumberingAfterBreak="0" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0" w:tplc="A3F09BCE"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl><w:lvl w:ilvl="1" w:tplc="04090019"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%2."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>
+  <w:abstractNum w:abstractNumId="9998"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>
+  <w:num w:numId="999"><w:abstractNumId w:val="9999"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>
+  <w:num w:numId="998"><w:abstractNumId w:val="9998"/></w:num>
+</w:numbering>`;
+    zip.file("word/numbering.xml", newNumberingXml);
+
+    const ctFile = zip.file("[Content_Types].xml");
+    if (ctFile) {
+      let ctStr = await ctFile.async("text");
+      if (!ctStr.includes("wordprocessingml.numbering+xml")) {
+        ctStr = ctStr.replace("</Types>", `<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`);
+        zip.file("[Content_Types].xml", ctStr);
+      }
+    }
+    const relsFile = zip.file("word/_rels/document.xml.rels");
+    if (relsFile) {
+      let relsStr = await relsFile.async("text");
+      if (!relsStr.includes("relationships/numbering")) {
+        relsStr = relsStr.replace("</Relationships>", `<Relationship Id="rIdNumDedicated9999" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>`);
+        zip.file("word/_rels/document.xml.rels", relsStr);
+      }
+    }
+  }
+
+  // Pastikan tanda baca (; dan .) dan cetak miring istilah asing terstandarisasi
+  applyStandardizedPunctuation(currentScope31);
+  applyStandardizedPunctuation(currentScope32);
+  applyPuebiAndForeignFormatting(currentScope31);
+  applyPuebiAndForeignFormatting(currentScope32);
+
+  if (targetCell31 && currentScope31.length > 0) {
+    injectParagraphsToCell(xmlDoc, W_NS, targetCell31, currentScope31, numId31, false);
+  }
+  if (targetCell32 && currentScope32.length > 0) {
+    injectParagraphsToCell(xmlDoc, W_NS, targetCell32, currentScope32, numId32, true);
+  }
+
+  // Serialize and save back
+  const serializer = new XMLSerializer();
+  const newDocXml = serializer.serializeToString(xmlDoc);
+  zip.file("word/document.xml", newDocXml);
+
+  const updatedBlob = await zip.generateAsync({ type: "blob" });
+  const updatedBuffer = await updatedBlob.arrayBuffer();
+
+  return {
+    blob: updatedBlob,
+    arrayBuffer: updatedBuffer,
+    fileName: currentDocxFile.name
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Listener: Injeksi & Download .docx
+// ---------------------------------------------------------------------------
+if (btnInjectDocx) {
+  btnInjectDocx.addEventListener('click', async () => {
+    btnInjectDocx.disabled = true;
+    btnInjectDocx.textContent = "Sedang menginjeksi dokumen...";
+
+    try {
+      const { blob, fileName } = await generateInjectedDocx();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Updated_${fileName}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast("Dokumen T.4.2 (.docx) berhasil diinjeksi & diunduh! 🎉");
+    } catch (err) {
+      console.error(err);
+      alert(`Gagal menginjeksi DOCX: ${err.message}`);
+    } finally {
+      btnInjectDocx.disabled = false;
+      btnInjectDocx.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Injeksi &amp; Download File T.4.2 (.docx)</span>
+      `;
+    }
+  });
+}
 
 // Initialize and restore previous session
 restoreSession();

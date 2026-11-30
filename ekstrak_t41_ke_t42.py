@@ -270,51 +270,102 @@ DEFAULT_T42_ITEMS_32 = [
 ]
 
 FOREIGN_PHRASES = [
-    'User Acceptance Test', 'System Integration Testing', 'Learning Management System',
+    'User Acceptance Testing', 'User Acceptance Test',
+    'System Integration Testing', 'System Integration Test',
+    'Learning Management System', 'Content Management System',
+    'role-based access control', 'disaster recovery center',
+    'disaster recovery plan', 'business continuity plan',
+    'business as usual', 'service level agreement',
     'single sign-on', 'user-friendly', 'joint audit', 'exit meeting',
     'server development', 'server production', 'server staging',
-    'real-time', 'e-learning', 'unit test', 'smoke test', 'stress test',
-    'load test', 'regression test', 'data warehouse', 'batch processing',
-    'service level agreement', 'front-end', 'back-end', 'full-stack',
-    'end-to-end', 'pull request', 'merge request', 'code review',
-    'health check', 'high availability', 'load balancer', 'disaster recovery'
+    'real-time', 'real time', 'e-learning', 'data warehouse', 'batch processing',
+    'batch process', 'batch job', 'end of day', 'end-of-day', 'cut off', 'cut-off',
+    'unit testing', 'unit test', 'smoke testing', 'smoke test',
+    'stress testing', 'stress test', 'load testing', 'load test',
+    'regression testing', 'regression test', 'penetration testing', 'penetration test',
+    'security testing', 'security test', 'performance testing', 'performance test',
+    'front-end', 'front end', 'back-end', 'back end', 'full-stack', 'full stack',
+    'end-to-end', 'end to end', 'pull request', 'merge request', 'code review',
+    'health check', 'high availability', 'load balancer', 'disaster recovery',
+    'user login', 'user guide', 'user manual', 'user management', 'user access', 'user interface',
+    'audit trail', 'audit log', 'test case', 'test cases', 'test script', 'test scripts',
+    'test scenario', 'test scenarios', 'test data', 'negative test', 'negative testing',
+    'positive test', 'positive testing', 'maker checker', 'maker-checker',
+    'back office', 'front office', 'back-office', 'front-office',
+    'data dictionary', 'source code', 'change request', 'release note', 'release notes',
+    'bug fix', 'bug fixing', 'root cause analysis', 'push notification',
+    'third party', 'third-party', 'error handling', 'read only', 'read-only'
 ]
 
 FOREIGN_WORDS = {
-    'input', 'output', 'storage', 'client', 'server', 'existing', 'upload',
-    'download', 'view', 'file', 'deploy', 'update', 'bugs', 'bug', 'review',
+    'input', 'inputs', 'output', 'outputs', 'storage', 'client', 'clients', 'server', 'servers',
+    'existing', 'upload', 'uploads', 'uploaded', 'uploading', 'download', 'downloads', 'downloaded', 'downloading',
+    'view', 'views', 'viewed', 'viewing', 'preview', 'previews', 'file', 'files', 'deploy', 'deployed', 'deployment',
+    'update', 'updates', 'updated', 'updating', 'bugs', 'bug', 'review', 'reviews',
     'thumbnail', 'minisite', 'responsive', 'tools', 'tool', 'online', 'offline',
-    'dashboard', 'query', 'database', 'staging', 'testing', 'tester', 'developer',
-    'development', 'framework', 'error', 'field', 'dropdown', 'pop-up', 'popup',
-    'login', 'logout', 'flag', 'default', 'header', 'footer',
-    'cookie', 'session', 'cache', 'bypass', 'patch', 'commit', 'merge', 'branch',
-    'master', 'endpoint', 'payload', 'token', 'request', 'response', 'log',
-    'logging', 'audit', 'runner', 'script', 'syntax', 'render', 'mock', 'null',
-    'string', 'boolean', 'integer', 'float', 'array', 'object', 'list', 'table',
-    'record', 'row', 'column', 'card', 'badge', 'modal', 'tooltip', 'layout',
-    'interface', 'gateway', 'router', 'network', 'traffic', 'engine', 'scheduler',
-    'trigger', 'cron', 'job', 'queue', 'worker', 'daemon', 'memory', 'disk', 'cpu',
-    'host', 'domain', 'url', 'cloud', 'cluster', 'node', 'instance', 'container',
-    'docker', 'pod', 'pipeline', 'release', 'tag', 'issue', 'ticket', 'defect',
-    'enhancement', 'feature', 'hotfix', 'rollback', 'revert', 'push', 'pull',
-    'fetch', 'rebase', 'stash', 'diff', 'remote', 'local', 'repo', 'repository',
-    'build', 'compile', 'debug', 'trace', 'profiling', 'benchmark', 'metric',
-    'alert', 'monitor', 'uptime', 'downtime', 'failover', 'backup', 'restore',
+    'dashboard', 'dashboards', 'query', 'queries', 'database', 'databases', 'db',
+    'staging', 'production', 'development', 'testing', 'tested', 'tester', 'testers', 'developer', 'developers',
+    'framework', 'error', 'errors', 'field', 'fields', 'dropdown', 'dropdowns', 'pop-up', 'popup', 'popups',
+    'login', 'logout', 'flag', 'flags', 'default', 'defaults', 'header', 'headers', 'footer', 'footers',
+    'cookie', 'cookies', 'session', 'sessions', 'cache', 'caches', 'bypass', 'bypassed', 'patch', 'patches',
+    'commit', 'commits', 'merge', 'merges', 'branch', 'branches', 'master',
+    'endpoint', 'endpoints', 'payload', 'payloads', 'token', 'tokens', 'request', 'requests',
+    'response', 'responses', 'log', 'logs', 'logging', 'audit', 'audits', 'runner', 'runners',
+    'script', 'scripts', 'syntax', 'render', 'rendered', 'mock', 'mocks', 'null',
+    'string', 'boolean', 'integer', 'float', 'array', 'object', 'objects', 'list', 'lists', 'table', 'tables',
+    'record', 'records', 'row', 'rows', 'column', 'columns', 'card', 'cards', 'badge', 'badges',
+    'modal', 'modals', 'tooltip', 'tooltips', 'layout', 'layouts',
+    'interface', 'interfaces', 'gateway', 'gateways', 'router', 'routers', 'network', 'traffic',
+    'engine', 'engines', 'scheduler', 'schedulers', 'trigger', 'triggers', 'cron', 'job', 'jobs',
+    'queue', 'queues', 'worker', 'workers', 'daemon', 'memory', 'disk', 'cpu',
+    'host', 'hosts', 'domain', 'domains', 'url', 'urls', 'cloud', 'cluster', 'node', 'nodes',
+    'instance', 'instances', 'container', 'containers', 'docker', 'pod', 'pods',
+    'pipeline', 'pipelines', 'release', 'releases', 'tag', 'tags', 'issue', 'issues',
+    'ticket', 'tickets', 'defect', 'defects', 'enhancement', 'feature', 'features',
+    'hotfix', 'rollback', 'revert', 'push', 'pull', 'fetch', 'rebase', 'stash', 'diff',
+    'remote', 'local', 'repo', 'repository', 'build', 'builds', 'compile', 'debug',
+    'trace', 'profiling', 'benchmark', 'metric', 'metrics', 'alert', 'alerts',
+    'monitor', 'monitors', 'uptime', 'downtime', 'failover', 'backup', 'backups', 'restore',
     'firewall', 'vpn', 'ssl', 'tls', 'certificate', 'encryption', 'decryption',
-    'hash', 'salt', 'auth', 'authentication', 'authorization', 'credential',
-    'permission', 'role', 'user', 'admin', 'superadmin', 'guest', 'tenant',
-    'workspace', 'account', 'profile', 'setting', 'config', 'configuration',
-    'env', 'variable', 'secret', 'key', 'value', 'param', 'argument', 'option',
-    'command', 'template', 'theme', 'style', 'font', 'icon', 'asset',
-    'image', 'video', 'audio', 'attachment', 'folder', 'directory', 'path', 'link',
-    'route', 'service', 'microservice', 'monolith', 'socket', 'packet', 'middleware',
-    'interceptor', 'handler', 'controller', 'model', 'entity', 'schema', 'migration',
-    'seed', 'factory', 'fixture', 'test', 'coverage', 'stub', 'spy', 'assertion',
-    'expectation', 'artifact', 'sandbox', 'email', 'e-mail',
-    'approve', 'approval', 'submit', 'submission', 'export', 'import', 'reset',
-    'click', 'check', 'cancel', 'delete', 'generate', 'refresh', 'sync', 'synchronize',
-    'filter', 'search', 'print', 'preview', 'scan', 'edit', 'connect', 'disconnect',
-    'install', 'uninstall', 'setup', 'guide', 'manual'
+    'hash', 'salt', 'auth', 'authentication', 'authorization', 'credential', 'credentials',
+    'permission', 'permissions', 'role', 'roles', 'user', 'users', 'admin', 'admins', 'superadmin',
+    'guest', 'tenant', 'workspace', 'account', 'accounts', 'profile', 'profiles',
+    'setting', 'settings', 'config', 'configs', 'configuration', 'configurations',
+    'env', 'variable', 'variables', 'secret', 'secrets', 'key', 'keys', 'value', 'values',
+    'param', 'params', 'argument', 'arguments', 'option', 'options', 'command', 'commands',
+    'template', 'templates', 'theme', 'themes', 'style', 'styles', 'font', 'fonts', 'icon', 'icons',
+    'asset', 'assets', 'image', 'images', 'video', 'videos', 'audio', 'attachment', 'attachments',
+    'folder', 'folders', 'directory', 'directories', 'path', 'paths', 'link', 'links',
+    'route', 'routes', 'service', 'services', 'microservice', 'microservices', 'monolith',
+    'socket', 'packet', 'middleware', 'interceptor', 'handler', 'handlers', 'controller', 'controllers',
+    'model', 'models', 'entity', 'entities', 'schema', 'schemas', 'migration', 'migrations',
+    'seed', 'factory', 'fixture', 'test', 'tests', 'coverage', 'stub', 'spy', 'assertion',
+    'expectation', 'artifact', 'artifacts', 'sandbox', 'email', 'e-mail', 'mail',
+    'approve', 'approves', 'approved', 'approval', 'approvals',
+    'submit', 'submits', 'submitted', 'submission', 'submissions',
+    'export', 'exports', 'exported', 'import', 'imports', 'imported',
+    'reset', 'resets', 'click', 'check', 'checks', 'cancel', 'cancels', 'cancelled',
+    'delete', 'deletes', 'deleted', 'generate', 'generates', 'generated',
+    'refresh', 'refreshes', 'refreshed', 'sync', 'syncs', 'synced', 'synchronize', 'synchronized',
+    'filter', 'filters', 'search', 'searches', 'print', 'prints', 'printed', 'preview', 'previews',
+    'scan', 'scans', 'scanned', 'edit', 'edits', 'edited', 'connect', 'disconnect',
+    'install', 'uninstall', 'setup', 'guide', 'guides', 'manual', 'manuals',
+    'item', 'items', 'batch', 'batches', 'channel', 'channels', 'draft', 'drafts',
+    'flow', 'flows', 'workflow', 'workflows', 'form', 'forms',
+    'screen', 'screens', 'screenshot', 'screenshots',
+    'button', 'buttons', 'checkbox', 'checkboxes', 'toggle', 'toggles', 'tab', 'tabs',
+    'case', 'cases', 'scenario', 'scenarios', 'step', 'steps',
+    'dummy', 'mockup', 'mock-up', 'mandatory', 'optional', 'timeout', 'timeouts',
+    'realtime', 'backend', 'frontend', 'fullstack', 'cutoff',
+    'password', 'passwords', 'passcode', 'username', 'usernames',
+    'sign-in', 'sign-out', 'signin', 'signout', 'signup', 'sign-up',
+    'maker', 'checker', 'approver', 'signer', 'handling', 'limit', 'limits',
+    'level', 'levels', 'third-party', 'penetration', 'security',
+    'code', 'codes', 'source', 'sources', 'overview', 'summary', 'notes', 'note',
+    'details', 'action', 'actions', 'event', 'events', 'state', 'states',
+    'scope', 'scopes', 'rule', 'rules', 'device', 'devices', 'platform', 'platforms',
+    'browser', 'browsers', 'mobile', 'desktop', 'web', 'website', 'websites',
+    'app', 'apps', 'application', 'applications', 'notification', 'notifications'
 }
 
 ID_STOPWORDS = {
@@ -338,8 +389,23 @@ ID_STOPWORDS = {
     'validitas', 'orang', 'bagian', 'manajemen', 'program', 'kualitas',
     'personil', 'durasi', 'target', 'jaringan', 'tugas', 'tanggung', 'jawab',
     'satuan', 'kerja', 'koordinator', 'air', 'cat', 'buku', 'tali', 'pasar',
-    'kantor', 'desa', 'kota', 'parameter', 'media', 'berkas'
+    'kantor', 'desa', 'kota', 'parameter', 'media', 'berkas',
+    'per', 'hari', 'denda', 'perhitungan', 'pertama', 'kali', 'eksternal', 'internal',
+    'dilakukan', 'terkait', 'dokumen', 'ketentuan', 'kebijakan', 'aturan', 'seluruh',
+    'semua', 'tiap', 'setiap'
 }
+
+# Muat kamus komprehensif jika tersedia di libs/dictionary.json
+_dict_json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'libs', 'dictionary.json')
+if os.path.exists(_dict_json_path):
+    try:
+        with open(_dict_json_path, 'r', encoding='utf-8') as _df:
+            _ddata = json.load(_df)
+            FOREIGN_PHRASES = _ddata.get('FOREIGN_PHRASES', FOREIGN_PHRASES)
+            FOREIGN_WORDS = set(_ddata.get('FOREIGN_WORDS', FOREIGN_WORDS))
+            ID_STOPWORDS = set(_ddata.get('ID_STOPWORDS', ID_STOPWORDS))
+    except Exception:
+        pass
 
 def format_puebi_and_foreign_text(text):
     """
@@ -371,10 +437,19 @@ def format_puebi_and_foreign_text(text):
     pattern_strip = rf'\b({prefixes})[\s\-]+({puebi_roots})(?:[\s\-]+(kan|i|an|nya))?\b'
     text = re.sub(pattern_strip, repl_puebi, text, flags=re.IGNORECASE)
 
-    # Frasa asing multi-word
+    # Frasa asing multi-word di luar tag <i>
     for phrase in sorted(FOREIGN_PHRASES, key=len, reverse=True):
-        pattern = rf'(?<!<i>)\b{re.escape(phrase)}\b(?!</i>)'
-        text = re.sub(pattern, lambda m: f'<i>{m.group(0)}</i>', text, flags=re.IGNORECASE)
+        pattern = rf'\b{re.escape(phrase)}\b'
+        parts = re.split(r'(<[^>]+>)', text)
+        inside_i = False
+        for idx, p in enumerate(parts):
+            if p.lower() == '<i>':
+                inside_i = True
+            elif p.lower() == '</i>':
+                inside_i = False
+            elif not inside_i and not p.startswith('<'):
+                parts[idx] = re.sub(pattern, lambda m: f'<i>{m.group(0)}</i>', p, flags=re.IGNORECASE)
+        text = ''.join(parts)
 
     # Kata asing tunggal di luar tag <i>
     def repl_word(m):
@@ -384,6 +459,10 @@ def format_puebi_and_foreign_text(text):
             return word
         if low in ID_STOPWORDS:
             return word
+        if '-' in word:
+            parts = low.split('-')
+            if len(parts) == 2 and parts[0] == parts[1] and parts[0] in FOREIGN_WORDS:
+                return f'<i>{word}</i>'
         if low in FOREIGN_WORDS:
             return f'<i>{word}</i>'
         return word
@@ -432,9 +511,9 @@ def parse_scope_1_2_from_tokens(tokens):
     t41_items = []
     if start_idx != -1:
         content_start = -1
-        for i in range(start_idx, min(len(tokens), start_idx + 15)):
+        for i in range(start_idx, min(len(tokens), start_idx + 25)):
             t = tokens[i].strip()
-            if any(w in t.lower() for w in ['1.2', 'fungsi', 'tidak', 'diuji', 'uji']) or t in ['-', '–', '—', ':']:
+            if any(w in t.lower() for w in ['1.2', 'fungsi', 'yang', 'tidak', 'diuji', 'uji', 'cakupan', 'adapun', 'adalah', 'sebagai', 'berikut']) or t in ['-', '–', '—', ':']:
                 continue
             content_start = i
             break
@@ -463,18 +542,19 @@ def parse_scope_1_2_from_tokens(tokens):
             full_str = ' '.join(filtered).strip()
             full_str = full_str.replace(r'\(', '(').replace(r'\)', ')').replace(r'\,', ',').replace(r'\.', '.')
             if full_str and full_str.lower() not in ['-', '–', '—', 'tidak ada', 'nihil', '- -']:
-                for line in full_str.splitlines():
-                    clean_line = line.strip()
-                    if clean_line:
-                        clean_line = re.sub(r'^[•\-\*]\s+', '', clean_line)
-                        if clean_line and clean_line not in ['-', '–', '—']:
-                            t41_items.append(clean_line)
-                if not t41_items and full_str:
-                    t41_items.append(re.sub(r'^[•\-\*]\s+', '', full_str))
+                # Pecah berdasarkan newline atau pola penomoran/bullet (misal '1. ... 2. ...')
+                parts = re.split(r'(?:\r?\n|(?:\s+|^)(?:[•\-\*]|\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)', full_str)
+                for p in parts:
+                    if not p:
+                        continue
+                    clean_p = re.sub(r'^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+', '', p.strip()).strip()
+                    clean_p = re.sub(r'[;\.]\s*$', '', clean_p).strip()
+                    if clean_p and clean_p.lower() not in ['-', '–', '—', 'tidak ada', 'nihil']:
+                        t41_items.append(clean_p)
 
     cleaned_t41 = []
     for it in t41_items:
-        c = re.sub(r'^[•\-\*]\s+', '', it.strip())
+        c = re.sub(r'^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+', '', it.strip()).strip()
         if c and c.lower() not in ['-', '–', '—', 'tidak ada', 'nihil']:
             cleaned_t41.append(c)
 
@@ -712,9 +792,15 @@ def extract_scope_1_2_from_docx_paragraphs(all_p):
             if re.match(r'^T\.4\.\d+$', clean_t):
                 continue
 
-            c = re.sub(r'^[•\-\*]\s+', '', clean_t)
-            if c and c.lower() not in ['-', '–', '—', 'tidak ada', 'nihil']:
-                t41_items.append(c)
+            # Pecah jika terdapat penomoran manual berurutan dalam satu paragraf (misal '1. ... 2. ...')
+            parts = re.split(r'(?:\s+|^)(?:[•\-\*]|\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+', clean_t)
+            for p in parts:
+                if not p:
+                    continue
+                c = re.sub(r'^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+', '', p.strip()).strip()
+                c = re.sub(r'[;\.]\s*$', '', c).strip()
+                if c and c.lower() not in ['-', '–', '—', 'tidak ada', 'nihil']:
+                    t41_items.append(c)
 
     all_32 = t41_items + DEFAULT_T42_ITEMS_32
     punctuated_32 = standardize_punctuation_items(all_32)
@@ -802,6 +888,13 @@ def populate_cell_paragraphs(target_cell, items, ns):
             ind = ET.SubElement(pPr, f"{{{ns['w']}}}ind")
             ind.set(f"{{{ns['w']}}}left", "400")
 
+        # Line spacing 1.15 lines (w:line="276", w:lineRule="auto", before="0", after="0")
+        spacing = ET.SubElement(pPr, f"{{{ns['w']}}}spacing")
+        spacing.set(f"{{{ns['w']}}}line", "276")
+        spacing.set(f"{{{ns['w']}}}lineRule", "auto")
+        spacing.set(f"{{{ns['w']}}}before", "0")
+        spacing.set(f"{{{ns['w']}}}after", "0")
+
         # Format teks dengan aturan PUEBI & cetak miring istilah asing
         formatted_html = format_puebi_and_foreign_text(clean_l)
         runs_data = html_to_runs(formatted_html)
@@ -834,16 +927,219 @@ def populate_cell_paragraphs(target_cell, items, ns):
 
         target_cell.append(p)
 
+def convert_items_to_html(items, is_section_32=False):
+    """
+    Mengonversi daftar item (string atau dict/runs) menjadi dokumen HTML
+    dengan struktur auto-list resmi Word (<ol>, <ol type="a">, <li>)
+    atau paragraf hanging indent (untuk Poin 3.2), Bookman Old Style 10pt.
+    """
+    if not items:
+        return ""
+    html = [
+        "<!DOCTYPE html>",
+        "<html><head><meta charset='utf-8'></head><body>",
+        "<div style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15;\">"
+    ]
+    if is_section_32:
+        for it in items:
+            t = it.strip() if isinstance(it, str) else it.get('text', '').strip()
+            if not t:
+                continue
+            clean_t = re.sub(r'^[•\-\*]\s*', '', t)
+            formatted = format_puebi_and_foreign_text(clean_t)
+            html.append(f"<p style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0; margin-left: 18pt; text-indent: -18pt;\">- &nbsp; {formatted}</p>")
+    else:
+        in_ol = False
+        in_sub_ol = False
+        in_category_group = False
+
+        def close_sub_ol():
+            nonlocal in_sub_ol
+            if in_sub_ol:
+                html.append("    </ol>\n  </li>")
+                in_sub_ol = False
+
+        def close_ol():
+            nonlocal in_ol
+            close_sub_ol()
+            if in_ol:
+                html.append("</ol>")
+                in_ol = False
+
+        for i, it in enumerate(items):
+            line = it.strip() if isinstance(it, str) else it.get('text', '').strip()
+            if not line:
+                continue
+
+            clean_line = re.sub(r'^[•\-\*]\s+', '', line).strip()
+            is_category = bool(
+                re.match(r'^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$', line, re.I) or
+                (clean_line.endswith(':') and len(clean_line.split()) <= 3 and not re.match(r'^\d+\.', clean_line))
+            )
+
+            has_number = bool(re.match(r'^(?:[•\-\*]\s*)?\d+[\.\)]\s+', line))
+            has_letter = bool(re.match(r'^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+', line))
+
+            if is_category:
+                close_sub_ol()
+                if not in_ol:
+                    html.append("<ol style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 18pt;\">")
+                    in_ol = True
+                stripped = re.sub(r'^(?:[•\-\*]\s*)?(?:\d+[\.\)]\s*)?', '', line).strip()
+                formatted = format_puebi_and_foreign_text(stripped)
+                html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}")
+                html.append("    <ol type=\"a\" style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 18pt;\">")
+                in_sub_ol = True
+                in_category_group = True
+                continue
+
+            if in_category_group or has_letter:
+                if not in_ol:
+                    html.append("<ol style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 18pt;\">")
+                    in_ol = True
+                if not in_sub_ol:
+                    html.append("    <ol type=\"a\" style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 18pt;\">")
+                    in_sub_ol = True
+                stripped = re.sub(r'^(?:[•\-\*]\s*)?(?:[a-zA-Z][\.\)]\s*)?', '', line).strip()
+                formatted = format_puebi_and_foreign_text(stripped)
+                html.append(f"      <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}</li>")
+            elif has_number:
+                close_sub_ol()
+                in_category_group = False
+                if not in_ol:
+                    html.append("<ol style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0; padding-left: 18pt;\">")
+                    in_ol = True
+                stripped = re.sub(r'^(?:[•\-\*]\s*)?\d+[\.\)]\s*', '', line).strip()
+                formatted = format_puebi_and_foreign_text(stripped)
+                next_is_sub = False
+                if i + 1 < len(items):
+                    next_line = items[i + 1].strip() if isinstance(items[i + 1], str) else items[i + 1].get('text', '').strip()
+                    if re.match(r'^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+', next_line):
+                        next_is_sub = True
+                if next_is_sub:
+                    html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}")
+                else:
+                    html.append(f"  <li style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; margin-bottom: 2px;\">{formatted}</li>")
+            else:
+                close_ol()
+                in_category_group = False
+                formatted = format_puebi_and_foreign_text(line)
+                html.append(f"<p style=\"font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15; margin: 0 0 2px 0;\">{formatted}</p>")
+
+        close_ol()
+
+    html.append("</div></body></html>")
+    return "\n".join(html)
+
 def inject_to_t42_docx(docx_path, scope_items_31, scope_items_32=None):
     """
     Memasukkan hasil ekstraksi Poin 3.1 dan 3.2 ke tabel target di dokumen T.4.2 Word (.docx)
-    menggunakan manipulasi OpenXML langsung (atau fallback PowerShell COM).
+    menggunakan native Word COM InsertFile (menghasilkan Word Auto-List asli)
+    dengan fallback OpenXML murni.
     """
     if scope_items_32 is None and isinstance(scope_items_31, (list, tuple)) and len(scope_items_31) == 2 and isinstance(scope_items_31[0], list):
         scope_items_31, scope_items_32 = scope_items_31
 
+    abs_docx = os.path.abspath(docx_path)
+    base_dir = os.path.dirname(abs_docx)
+    html31_path = os.path.join(base_dir, "_temp_t42_31.html")
+    html32_path = os.path.join(base_dir, "_temp_t42_32.html")
+    ps_file = os.path.join(base_dir, "_temp_injector.ps1")
+
+    # Generate HTML terformat Auto-List
+    if scope_items_31:
+        with open(html31_path, 'w', encoding='utf-8') as f:
+            f.write(convert_items_to_html(scope_items_31, False))
+    if scope_items_32:
+        with open(html32_path, 'w', encoding='utf-8') as f:
+            f.write(convert_items_to_html(scope_items_32, True))
+
+    # Coba PowerShell Word COM lebih dulu (karena di Windows mendukung pembuatan native Outline Numbering)
+    if os.name == 'nt':
+        ps_script = f"""$ErrorActionPreference = 'Stop'
+$docxPath = "{abs_docx}"
+$html31Path = "{html31_path}"
+$html32Path = "{html32_path}"
+
+$w = New-Object -ComObject Word.Application
+$w.Visible = $false
+$w.DisplayAlerts = 0
+
+try {{
+    $doc = $w.Documents.Open($docxPath, $false, $false)
+    for ($t = 1; $t -le $doc.Tables.Count; $t++) {{
+        $table = $doc.Tables.Item($t)
+        for ($r = 1; $r -le $table.Rows.Count; $r++) {{
+            try {{
+                $cellText = $table.Cell($r, 1).Range.Text
+                if ($cellText -match "tidak diuji" -and (Test-Path $html32Path)) {{
+                    $c = $table.Cell($r, 2)
+                    $c.Range.Delete()
+                    $c.Range.InsertFile($html32Path)
+                    $lastP = $c.Range.Paragraphs.Last
+                    if ($lastP.Range.Text.Trim() -eq "" -and $c.Range.Paragraphs.Count -gt 1) {{
+                        $lastP.Range.Delete()
+                    }}
+                    for ($k = 1; $k -le $c.Range.Paragraphs.Count; $k++) {{
+                        $pItem = $c.Range.Paragraphs.Item($k)
+                        $txt = $pItem.Range.Text
+                        if ($txt -match '^\\s*-\\s+') {{
+                            $pItem.Range.Text = ($txt -replace '^\\s*-\\s+', '')
+                        }}
+                    }}
+                    $bulletGallery = $w.ListGalleries.Item(1)
+                    $bulletLt = $bulletGallery.ListTemplates.Item(1)
+                    $bulletLt.ListLevels.Item(1).NumberFormat = "-"
+                    $bulletLt.ListLevels.Item(1).Font.Name = "Bookman Old Style"
+                    $bulletLt.ListLevels.Item(1).Font.Size = 10
+                    $c.Range.ListFormat.ApplyListTemplate($bulletLt)
+                    $c.Range.Paragraphs.LineSpacingRule = 5
+                    $c.Range.Paragraphs.LineSpacing = 13.8
+                }} elseif ($cellText -match "yang diuji" -and (Test-Path $html31Path)) {{
+                    $c = $table.Cell($r, 2)
+                    $c.Range.Delete()
+                    $c.Range.InsertFile($html31Path)
+                    $lastP = $c.Range.Paragraphs.Last
+                    if ($lastP.Range.Text.Trim() -eq "" -and $c.Range.Paragraphs.Count -gt 1) {{
+                        $lastP.Range.ListFormat.RemoveNumbers()
+                        $lastP.Range.Delete()
+                    }}
+                    $c.Range.Paragraphs.LineSpacingRule = 5
+                    $c.Range.Paragraphs.LineSpacing = 13.8
+                }}
+            }} catch {{}}
+        }}
+    }}
+
+    $doc.Save()
+    Write-Host "BERHASIL_UPDATE"
+}} finally {{
+    if ($doc) {{ $doc.Close([ref]$false) }}
+    if ($w) {{ $w.Quit() }}
+}}
+"""
+        with open(ps_file, 'w', encoding='utf-8') as f:
+            f.write(ps_script)
+
+        try:
+            proc = subprocess.run(
+                ["powershell", "-ExecutionPolicy", "Bypass", "-File", ps_file],
+                capture_output=True,
+                text=True,
+                timeout=60
+            )
+            if "BERHASIL_UPDATE" in proc.stdout:
+                return True, "Sukses mengupdate tabel 3.1 & 3.2 dokumen T.4.2 via Word COM (Native Auto-List)"
+        except Exception as e:
+            print(f"[DEBUG] Word COM inject error: {e}")
+        finally:
+            for p in (html31_path, html32_path, ps_file):
+                if os.path.exists(p):
+                    try: os.remove(p)
+                    except: pass
+
+    # Fallback OpenXML string replacement
     try:
-        # Gunakan manipulasi OpenXML murni (Cepat, OS-independent)
         with zipfile.ZipFile(docx_path, 'r') as zin:
             file_map = {name: zin.read(name) for name in zin.namelist()}
 
@@ -859,9 +1155,9 @@ def inject_to_t42_docx(docx_path, scope_items_31, scope_items_32=None):
                 cells = row.findall('.//w:tc', ns)
                 if len(cells) >= 2:
                     c1_text = ''.join(cells[0].itertext()).strip()
-                    if 'Fungsi-fungsi yang tidak diuji' in c1_text or 'tidak diuji' in c1_text.lower():
+                    if 'tidak diuji' in c1_text.lower():
                         target_cell_32 = cells[1]
-                    elif 'Fungsi-fungsi yang diuji' in c1_text or 'yang diuji' in c1_text.lower():
+                    elif 'yang diuji' in c1_text.lower():
                         target_cell_31 = cells[1]
 
         if target_cell_31 is not None and scope_items_31:
@@ -870,112 +1166,212 @@ def inject_to_t42_docx(docx_path, scope_items_31, scope_items_32=None):
             populate_cell_paragraphs(target_cell_32, scope_items_32, ns)
 
         if target_cell_31 is not None or target_cell_32 is not None:
-            # Tulis ulang zip
             with zipfile.ZipFile(docx_path, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
                 for name, content in file_map.items():
                     if name == 'word/document.xml':
                         zout.writestr(name, ET.tostring(root, encoding='utf-8', xml_declaration=True))
                     else:
                         zout.writestr(name, content)
-
             return True, "Sukses mengupdate tabel 3.1 & 3.2 dokumen T.4.2 via OpenXML Engine"
     except Exception as e:
-        print(f"[DEBUG] OpenXML direct inject error, falling back to COM: {e}")
+        return False, f"Gagal menginjeksi dokumen: {e}"
 
-    # Fallback ke PowerShell COM jika ada Word terinstall di Windows
-    abs_docx = os.path.abspath(docx_path)
-    json_path = os.path.join(os.path.dirname(abs_docx), "_temp_scope_items.json")
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump({'items_31': scope_items_31 or [], 'items_32': scope_items_32 or []}, f, ensure_ascii=False, indent=2)
+    return False, "Target sel tabel tidak ditemukan"
 
-    ps_script = f"""
-$ErrorActionPreference = 'Stop'
-$docxPath = "{abs_docx}"
-$jsonPath = "{json_path}"
+def generate_t42_report_html(items_31, items_32, doc_title="Laporan Hasil Pengujian SIT"):
+    """
+    Menghasilkan HTML dokumen Laporan T.4.2 resmi lengkap dengan tabel Ruang Lingkup (3.1 & 3.2)
+    berstandar A4 portrait, font Bookman Old Style 10pt, line-height 1.15 untuk ekspor PDF.
+    """
+    h31 = convert_items_to_html(items_31, False)
+    h32 = convert_items_to_html(items_32, True)
 
-$data = Get-Content -Path $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$items31 = $data.items_31
-$items32 = $data.items_32
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>{doc_title}</title>
+<style>
+  @page {{
+    size: A4 portrait;
+    margin: 2.5cm 2.5cm 2.5cm 2.5cm;
+  }}
+  body {{
+    font-family: 'Bookman Old Style', serif;
+    font-size: 10pt;
+    line-height: 1.15;
+    color: #1a1a1a;
+    margin: 0;
+    padding: 0;
+  }}
+  .doc-header {{
+    text-align: center;
+    font-weight: bold;
+    font-size: 12pt;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+    border-bottom: 2px solid #000;
+    padding-bottom: 8px;
+  }}
+  .chapter-title {{
+    font-size: 11pt;
+    font-weight: bold;
+    margin-top: 16px;
+    margin-bottom: 8px;
+  }}
+  .intro-text {{
+    margin-bottom: 12px;
+    text-align: justify;
+  }}
+  table.t42-table {{
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    margin-bottom: 16px;
+  }}
+  table.t42-table th, table.t42-table td {{
+    border: 1px solid #333;
+    padding: 8px 10px;
+    vertical-align: top;
+    font-size: 10pt;
+    line-height: 1.15;
+  }}
+  table.t42-table td.col-header {{
+    width: 28%;
+    font-weight: bold;
+    background-color: #f9f9f9;
+  }}
+  table.t42-table td.col-content {{
+    width: 72%;
+  }}
+  ol {{
+    margin: 0;
+    padding-left: 20px;
+  }}
+  li {{
+    margin-bottom: 2px;
+  }}
+  p.dash-item {{
+    margin: 0 0 2px 0;
+    margin-left: 18pt;
+    text-indent: -18pt;
+  }}
+</style>
+</head>
+<body>
+  <div class="doc-header">{doc_title}</div>
+  <div class="chapter-title">3. RUANG LINGKUP PENGUJIAN</div>
+  <div class="intro-text">Sistem telah diuji pada tahap <i>System Integration Testing</i> (SIT) dengan rincian fungsi sebagai berikut:</div>
 
-$w = New-Object -ComObject Word.Application
-$w.Visible = $false
-$w.DisplayAlerts = 0
-
-try {{
-    $doc = $w.Documents.Open($docxPath, $false, $false)
-    for ($t = 1; $t -le $doc.Tables.Count; $t++) {{
-        $table = $doc.Tables.Item($t)
-        for ($r = 1; $r -le $table.Rows.Count; $r++) {{
-            try {{
-                $cellText = $table.Cell($r, 1).Range.Text
-                if ($cellText -match "tidak diuji" -and $items32.Count -gt 0) {{
-                    $c = $table.Cell($r, 2)
-                    $c.Range.Text = ($items32 -join "`r")
-                    $c.Range.Font.Name = "Bookman Old Style"
-                    $c.Range.Font.Size = 10
-                }} elseif ($cellText -match "Fungsi-fungsi yang diuji" -and $items31.Count -gt 0) {{
-                    $c = $table.Cell($r, 2)
-                    $c.Range.Text = ($items31 -join "`r")
-                    $c.Range.Font.Name = "Bookman Old Style"
-                    $c.Range.Font.Size = 10
-                }}
-            }} catch {{}}
-        }}
-    }}
-
-    $doc.Save()
-    Write-Host "BERHASIL_UPDATE"
-}} finally {{
-    if ($doc) {{ $doc.Close([ref]$false) }}
-    if ($w) {{ $w.Quit() }}
-}}
+  <table class="t42-table">
+    <tr>
+      <td class="col-header">3.1. Fungsi-fungsi yang diuji</td>
+      <td class="col-content">
+        {h31}
+      </td>
+    </tr>
+    <tr>
+      <td class="col-header">3.2. Fungsi-fungsi yang tidak diuji</td>
+      <td class="col-content">
+        {h32}
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
 """
-    ps_file = os.path.join(os.path.dirname(abs_docx), "_temp_injector.ps1")
-    with open(ps_file, 'w', encoding='utf-8') as f:
-        f.write(ps_script)
+    return html
 
+def export_to_pdf(output_pdf_path, items_31, items_32, doc_title="Laporan Hasil Pengujian SIT"):
+    """
+    Mengekspor dokumen Laporan T.4.2 ke format PDF menggunakan Microsoft Edge Headless engine
+    (tersedia bawaan di Windows 10/11) dengan output A4 presisi 100%.
+    """
+    abs_pdf = os.path.abspath(output_pdf_path)
+    base_dir = os.path.dirname(abs_pdf)
+    temp_html = os.path.join(base_dir, "_temp_report_pdf.html")
+
+    html_content = generate_t42_report_html(items_31, items_32, doc_title)
+    with open(temp_html, 'w', encoding='utf-8') as f:
+        f.write(html_content)
+
+    edge_paths = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
+    ]
+    edge_bin = next((p for p in edge_paths if os.path.exists(p)), None)
+
+    if edge_bin:
+        cmd = [
+            edge_bin,
+            "--headless",
+            "--disable-gpu",
+            "--run-all-compositor-stages-before-draw",
+            f"--print-to-pdf={abs_pdf}",
+            temp_html
+        ]
+        try:
+            res = subprocess.run(cmd, capture_output=True, timeout=30)
+            if os.path.exists(abs_pdf) and os.path.getsize(abs_pdf) > 0:
+                return True, f"Sukses mengekspor PDF ({os.path.getsize(abs_pdf)} bytes)"
+            return False, f"Gagal mengekspor PDF via Edge: {res.stderr}"
+        except Exception as e:
+            return False, f"Eksepsi ekspor PDF Edge: {e}"
+        finally:
+            if os.path.exists(temp_html):
+                try: os.remove(temp_html)
+                except: pass
+
+    # Fallback Playwright jika Edge CLI tidak ditemukan
     try:
-        proc = subprocess.run(
-            ["powershell", "-ExecutionPolicy", "Bypass", "-File", ps_file],
-            capture_output=True,
-            text=True,
-            timeout=60
-        )
-        if "BERHASIL_UPDATE" in proc.stdout:
-            return True, "Sukses mengupdate tabel 3.1 & 3.2 dokumen T.4.2 via Word COM"
-        else:
-            return False, f"PowerShell Error: {proc.stderr or proc.stdout}"
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.set_content(html_content)
+            page.pdf(path=abs_pdf, format="A4", margin={"top": "2.5cm", "bottom": "2.5cm", "left": "2.5cm", "right": "2.5cm"})
+            browser.close()
+        return True, "Sukses mengekspor PDF via Playwright"
+    except Exception as err:
+        return False, f"Mesin PDF tidak ditemukan: {err}"
     finally:
-        if os.path.exists(json_path):
-            os.remove(json_path)
-        if os.path.exists(ps_file):
-            os.remove(ps_file)
+        if os.path.exists(temp_html):
+            try: os.remove(temp_html)
+            except: pass
 
 def export_to_standalone_docx(output_path, source_name, items_31, items_32=None):
     """
-    Membuat file Word DOCX mandiri baru berisi Poin 3.1 dan Poin 3.2.
+    Membuat file Word DOCX mandiri baru berisi Poin 3.1 dan Poin 3.2 dengan Auto-List native Word.
     """
     if items_32 is None and isinstance(items_31, (list, tuple)) and len(items_31) == 2 and isinstance(items_31[0], list):
         items_31, items_32 = items_31
 
-    all_lines = ["3.1. Fungsi-fungsi yang diuji:"]
-    all_lines.extend(items_31 or [])
-    all_lines.append("")
-    all_lines.append("3.2. Fungsi-fungsi yang tidak diuji:")
-    all_lines.extend(items_32 or [])
-
     abs_out = os.path.abspath(output_path)
-    json_path = os.path.join(os.path.dirname(abs_out), "_temp_export_items.json")
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump({'source': source_name, 'items': all_lines}, f, ensure_ascii=False, indent=2)
+    base_dir = os.path.dirname(abs_out)
+    html_file = os.path.join(base_dir, "_temp_standalone.html")
+    ps_file = os.path.join(base_dir, "_temp_export.ps1")
 
-    ps_script = f"""
-$ErrorActionPreference = 'Stop'
+    # Bangun full HTML dengan judul 3.1 dan 3.2
+    h31 = convert_items_to_html(items_31, False)
+    h32 = convert_items_to_html(items_32, True)
+
+    full_html = f"""<!DOCTYPE html>
+<html><head><meta charset='utf-8'></head><body>
+<div style="font-family: 'Bookman Old Style', serif; font-size: 10pt; line-height: 1.15;">
+<p style="font-family: 'Bookman Old Style', serif; font-size: 11pt; font-weight: bold; margin-bottom: 6px;">3.1. Fungsi-fungsi yang diuji:</p>
+{h31}
+<br/>
+<p style="font-family: 'Bookman Old Style', serif; font-size: 11pt; font-weight: bold; margin-bottom: 6px;">3.2. Fungsi-fungsi yang tidak diuji:</p>
+{h32}
+</div>
+</body></html>
+"""
+    with open(html_file, 'w', encoding='utf-8') as f:
+        f.write(full_html)
+
+    ps_script = f"""$ErrorActionPreference = 'Stop'
 $outputPath = "{abs_out}"
-$jsonPath = "{json_path}"
-
-$data = Get-Content -Path $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$items = $data.items
+$htmlPath = "{html_file}"
 
 $w = New-Object -ComObject Word.Application
 $w.Visible = $false
@@ -984,9 +1380,7 @@ $w.DisplayAlerts = 0
 try {{
     $doc = $w.Documents.Add()
     $range = $doc.Range()
-    $range.Text = ($items -join "`r")
-    $range.Font.Name = "Bookman Old Style"
-    $range.Font.Size = 10
+    $range.InsertFile($htmlPath)
     $doc.SaveAs([ref]$outputPath)
     Write-Host "BERHASIL_EXPORT"
 }} finally {{
@@ -994,7 +1388,6 @@ try {{
     if ($w) {{ $w.Quit() }}
 }}
 """
-    ps_file = os.path.join(os.path.dirname(abs_out), "_temp_export.ps1")
     with open(ps_file, 'w', encoding='utf-8') as f:
         f.write(ps_script)
 
@@ -1010,10 +1403,10 @@ try {{
         else:
             return False, f"PowerShell Error: {proc.stderr or proc.stdout}"
     finally:
-        if os.path.exists(json_path):
-            os.remove(json_path)
-        if os.path.exists(ps_file):
-            os.remove(ps_file)
+        for p in (html_file, ps_file):
+            if os.path.exists(p):
+                try: os.remove(p)
+                except: pass
 
 def main():
     parser = argparse.ArgumentParser(description="Tool Ekstrak Ruang Lingkup T.4.1 (DOCX / PDF) ke T.4.2")
@@ -1021,6 +1414,7 @@ def main():
     parser.add_argument("--t42", help="Path file T.4.2 (DOCX)", default=None)
     parser.add_argument("--preview-only", action="store_true", help="Hanya tampilkan preview di console")
     parser.add_argument("--no-export", action="store_true", help="Jangan buat file export mandiri")
+    parser.add_argument("--export-pdf", action="store_true", help="Ekspor dokumen laporan T.4.2 ke file PDF resmi (.pdf)")
     args = parser.parse_args()
 
     curr_dir = os.path.dirname(os.path.abspath(__file__))
@@ -1116,6 +1510,14 @@ def main():
         else:
             print(f"[WARNING] Gagal membuat export DOCX: {exp_msg}")
 
+        # Buat file export PDF mandiri
+        export_pdf = os.path.join(curr_dir, f"Ruang_Lingkup_{t41_base}.pdf")
+        pdf_ok, pdf_msg = export_to_pdf(export_pdf, items_31, items_32, f"Ruang Lingkup SIT - {t41_base}")
+        if pdf_ok:
+            print(f"[SUKSES] Dokumen export PDF berhasil dibuat: {os.path.basename(export_pdf)}")
+        else:
+            print(f"[WARNING] Gagal membuat export PDF: {pdf_msg}")
+
         with open(export_txt, 'w', encoding='utf-8') as f_txt:
             f_txt.write("=== 3.1. Fungsi-fungsi yang diuji ===\n")
             for it in items_31:
@@ -1141,10 +1543,16 @@ def main():
         success, msg = inject_to_t42_docx(t42_file, items_31, items_32)
         if success:
             print(f"[SUKSES] {msg}")
+            # Jika diminta export-pdf atau auto-export PDF laporan utuh
+            if args.export_pdf:
+                report_pdf = os.path.join(curr_dir, f"Laporan_T42_{t41_base}.pdf")
+                ok_rep, msg_rep = export_to_pdf(report_pdf, items_31, items_32, f"Laporan Hasil Pengujian SIT - {t41_base}")
+                if ok_rep:
+                    print(f"[SUKSES] Laporan T.4.2 format PDF berhasil diekspor: {os.path.basename(report_pdf)}")
         else:
             print(f"[GAGAL] {msg}")
     else:
-        print(f"\n[INFO] Selesai. Hasil ekstraksi tersimpan di file export DOCX dan TXT.")
+        print(f"\n[INFO] Selesai. Hasil ekstraksi tersimpan di file export DOCX, PDF, dan TXT.")
 
 if __name__ == '__main__':
     main()

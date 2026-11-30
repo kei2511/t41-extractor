@@ -16,5 +16,11 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["storage"]
+  "permissions": ["storage", "unlimitedStorage"],
+  "web_accessible_resources": [
+    {
+      "resources": ["libs/*", "preview_docx_pdf.html"],
+      "matches": ["<all_urls>"]
+    }
+  ]
 }
