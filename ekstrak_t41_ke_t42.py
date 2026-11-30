@@ -808,65 +808,99 @@ def extract_scope_1_2_from_docx_paragraphs(all_p):
 
 def standardize_punctuation_items(items):
     """
-    Menstandarkan tanda baca akhir per grup sub-poin:
-    - Poin 1 s.d. sebelum kedua terakhir -> ';'
-    - Poin kedua dari terakhir -> '; dan'
-    - Poin terakhir -> '.'
+    Menstandarkan tanda baca akhir per level hierarki (poin utama & sub-poin a, b, c...):
+    - Poin utama yang memiliki anak (a, b, c...) -> diakhiri ':'
+    - Pada masing-masing grup sejajar:
+      * Poin 1 s.d. sebelum kedua terakhir -> ';'
+      * Poin kedua dari terakhir -> '; dan'
+      * Poin terakhir -> '.'
     """
     if not items:
         return items
 
-    groups = []
-    current_group = []
-
-    for item in items:
-        t = item.strip()
-        # Deteksi apakah item adalah header kategori (misal: 'Input:', '1. Fungsi Input', 'Proses:', 'Output:')
-        # Bukan item poin biasa yang diawali nomor seperti '1. Input data...'
-        is_category_title = bool(
+    def is_header(item_str):
+        t = item_str.strip()
+        return bool(
             re.match(r'^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$', t, re.IGNORECASE) or
             re.match(r'^\d+\.\s+(Fungsi\s+)(Input|Proses|Output|General|Fitur):?$', t, re.IGNORECASE) or
             (t.endswith(':') and len(t.split()) <= 3 and not re.match(r'^\d+\.', t))
         )
 
-        if is_category_title:
-            if current_group:
-                groups.append(current_group)
-                current_group = []
-            groups.append([item])  # Header disimpan sebagai grup khusus (tidak diubah tanda bacanya)
+    def is_child(item_str):
+        t = item_str.strip()
+        return bool(
+            item_str.startswith('   ') or
+            re.match(r'^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+', t) or
+            re.match(r'^(?:[•\-\*]\s*)?\([a-zA-Z0-9]+\)\s+', t)
+        )
+
+    def strip_ending(s):
+        t = s.rstrip()
+        t = re.sub(r'\s+(dan|serta)$', '', t, flags=re.IGNORECASE)
+        t = re.sub(r'[;.,:!\s]+$', '', t)
+        return t
+
+    # Petakan indeks ke grup masing-masing
+    top_groups = []
+    child_groups = []
+    curr_top = []
+    curr_child = []
+    results = list(items)
+
+    n = len(items)
+    for i, item in enumerate(items):
+        if is_header(item):
+            if curr_top:
+                top_groups.append(curr_top)
+                curr_top = []
+            if curr_child:
+                child_groups.append(curr_child)
+                curr_child = []
+            continue
+
+        if is_child(item):
+            curr_child.append(i)
         else:
-            current_group.append(item)
+            if curr_child:
+                child_groups.append(curr_child)
+                curr_child = []
+            has_children = (i + 1 < n and not is_header(items[i + 1]) and is_child(items[i + 1]))
+            curr_top.append((i, has_children))
 
-    if current_group:
-        groups.append(current_group)
+    if curr_top:
+        top_groups.append(curr_top)
+    if curr_child:
+        child_groups.append(curr_child)
 
-    final_items = []
-    for g in groups:
-        # Jika grup berupa header, biarkan apa adanya
-        if len(g) == 1:
-            first = g[0].strip()
-            if first.endswith(':') or re.match(r'^\d+\.\s+(Fungsi\s+)?(Input|Proses|Output)', first, re.IGNORECASE):
-                final_items.append(g[0])
-                continue
-
-        l = len(g)
-        for idx, it in enumerate(g):
-            t = it.rstrip()
-            # Bersihkan tanda baca lama dan kata 'dan' di akhir kalimat
-            t = re.sub(r'\s+(dan|serta)$', '', t, flags=re.IGNORECASE)
-            t = re.sub(r'[;.,:!\s]+$', '', t)
-
-            if l == 1:
-                t += '.'
-            elif idx < l - 2:
-                t += ';'
-            elif idx == l - 2:
-                t += '; dan'
+    for grp in top_groups:
+        l = len(grp)
+        for pos, (orig_idx, has_children) in enumerate(grp):
+            base = strip_ending(items[orig_idx])
+            if has_children:
+                results[orig_idx] = base + ':'
+            elif l == 1:
+                results[orig_idx] = base + '.'
+            elif pos < l - 2:
+                results[orig_idx] = base + ';'
+            elif pos == l - 2:
+                results[orig_idx] = base + '; dan'
             else:
-                t += '.'
-            final_items.append(t)
+                results[orig_idx] = base + '.'
 
-    return final_items
+    for grp in child_groups:
+        l = len(grp)
+        for pos, orig_idx in enumerate(grp):
+            base = strip_ending(items[orig_idx])
+            if l == 1:
+                results[orig_idx] = base + '.'
+            elif pos < l - 2:
+                results[orig_idx] = base + ';'
+            elif pos == l - 2:
+                results[orig_idx] = base + '; dan'
+            else:
+                results[orig_idx] = base + '.'
+
+    return results
 
 def populate_cell_paragraphs(target_cell, items, ns):
     """Mengisi cell tabel Word dengan paragraf rapi Bookman Old Style 10pt dan runs berformat italic/bold."""

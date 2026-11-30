@@ -969,8 +969,10 @@ function parseScopeTokensRich(tokens) {
 
   for (const tok of fixed) {
     const t = tok.str;
+    const isNewLine = currentGroup.length === 0 || Math.abs(tok.y - currentGroup[currentGroup.length - 1].y) > 4;
     const isCategory = categoryHeaders.includes(t) ||
-      (/^(?:Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(t)) ||
+      /^(?:Fungsi\s+)(Input|Proses|Output|General|Fitur):?$/i.test(t) ||
+      (/^(Input|Proses|Output|General|Fitur)$/.test(t) && isNewLine) ||
       (t.endsWith(':') && t.split(' ').length <= 2 && !t.startsWith('1.1') && !nonCategoryColons.test(t) && !/^\d+\./.test(t) && !/^[a-z]\./.test(t) && currentGroup.length === 0);
     const isTop = /^\d+\./.test(t) && !t.startsWith('1.1');
     const isSub = /^[a-z]\./.test(t);
@@ -1000,7 +1002,7 @@ function parseScopeTokensRich(tokens) {
         const prevStr = prevTok.str;
         const currStr = tok.str;
 
-        if ((prevStr.length <= 2 && /^[a-zA-Z]+$/.test(prevStr)) || ['Penyemp', 'Ko', 'Li', 'M'].includes(prevStr)) {
+        if ((prevStr.length <= 2 && /^[a-zA-Z]+$/.test(prevStr)) || ['Penyemp', 'Ko', 'Li', 'M'].includes(prevStr) || (/[“"][A-Z]$/.test(prevStr) && /^[a-z]/.test(currStr))) {
           prefixSpace = false;
         } else if (currStr.startsWith('-') || prevStr.endsWith('-') || prevStr.endsWith('(') || currStr.startsWith(')')) {
           prefixSpace = false;
@@ -1158,50 +1160,93 @@ function parseScopeTokensRich(tokens) {
  * Menerapkan standarisasi tanda baca akhir poin (; dan .) sesuai kaidah laporan T.4.2
  */
 function applyStandardizedPunctuation(paragraphs) {
-  // Identifikasi kelompok-kelompok sub-poin yang berada di bawah poin utama atau kategori
-  let currentGroup = [];
-  const groups = [];
+  // Identifikasi kelompok level-0 (poin utama) dan kelompok level>=1 (anak/sub-poin a, b, c...)
+  const isHeaderItem = (p) => {
+    const fullText = (p.runs || []).map(r => r.text).join('').trim();
+    return Boolean(
+      p.isCategory ||
+      /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+      /^\d+\.\s+(Fungsi\s+)(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
+      (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText))
+    );
+  };
+
+  const isChildItem = (p) => {
+    const fullText = (p.runs || []).map(r => r.text).join('').trim();
+    return Boolean(
+      (p.level || 0) >= 1 ||
+      /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText) ||
+      /^(?:[•\-\*]\s*)?\([a-zA-Z0-9]+\)\s+/.test(fullText)
+    );
+  };
+
+  const topGroups = [];
+  const childGroups = [];
+  let currentTopGroup = [];
+  let currentChildGroup = [];
 
   for (let i = 0; i < paragraphs.length; i++) {
     const p = paragraphs[i];
-    const fullText = (p.runs || []).map(r => r.text).join('').trim();
-    const isHeader = p.isCategory ||
-      /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
-      /^\d+\.\s+(Fungsi\s+)(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
-      (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
-
-    if (isHeader) {
-      if (currentGroup.length > 0) {
-        groups.push(currentGroup);
-        currentGroup = [];
+    if (isHeaderItem(p)) {
+      if (currentTopGroup.length > 0) {
+        topGroups.push(currentTopGroup);
+        currentTopGroup = [];
       }
+      if (currentChildGroup.length > 0) {
+        childGroups.push(currentChildGroup);
+        currentChildGroup = [];
+      }
+      continue;
+    }
+
+    if (isChildItem(p)) {
+      currentChildGroup.push(p);
     } else {
-      currentGroup.push(p);
+      if (currentChildGroup.length > 0) {
+        childGroups.push(currentChildGroup);
+        currentChildGroup = [];
+      }
+      const nextP = i + 1 < paragraphs.length ? paragraphs[i + 1] : null;
+      const hasChildren = Boolean(nextP && !isHeaderItem(nextP) && isChildItem(nextP));
+      currentTopGroup.push({ p, hasChildren });
     }
   }
-  if (currentGroup.length > 0) {
-    groups.push(currentGroup);
+  if (currentTopGroup.length > 0) topGroups.push(currentTopGroup);
+  if (currentChildGroup.length > 0) childGroups.push(currentChildGroup);
+
+  // Terapkan tanda baca pada kelompok poin utama (level 0)
+  for (const group of topGroups) {
+    const len = group.length;
+    for (let idx = 0; idx < len; idx++) {
+      const { p, hasChildren } = group[idx];
+      if (hasChildren) {
+        // Poin utama yang memiliki anak (a, b, c...) diakhiri titik dua ':'
+        formatParagraphEnding(p, ':');
+      } else if (len === 1) {
+        formatParagraphEnding(p, '.');
+      } else if (idx < len - 2) {
+        formatParagraphEnding(p, ';');
+      } else if (idx === len - 2) {
+        formatParagraphEnding(p, '; dan');
+      } else {
+        formatParagraphEnding(p, '.');
+      }
+    }
   }
 
-  // Terapkan tanda baca pada setiap grup sub-poin
-  for (const group of groups) {
+  // Terapkan tanda baca pada setiap kelompok anak/sub-poin (a, b, c...)
+  for (const group of childGroups) {
     const len = group.length;
-    if (len === 1) {
-      // Jika hanya ada 1 poin saja dalam grup, akhiri dengan titik
-      formatParagraphEnding(group[0], '.');
-    } else if (len >= 2) {
-      for (let idx = 0; idx < len; idx++) {
-        const item = group[idx];
-        if (idx < len - 2) {
-          // Poin ke-1 s.d. sebelum kedua terakhir -> akhiri ';'
-          formatParagraphEnding(item, ';');
-        } else if (idx === len - 2) {
-          // Poin kedua dari terakhir -> akhiri '; dan'
-          formatParagraphEnding(item, '; dan');
-        } else if (idx === len - 1) {
-          // Poin terakhir -> akhiri '.'
-          formatParagraphEnding(item, '.');
-        }
+    for (let idx = 0; idx < len; idx++) {
+      const item = group[idx];
+      if (len === 1) {
+        formatParagraphEnding(item, '.');
+      } else if (idx < len - 2) {
+        formatParagraphEnding(item, ';');
+      } else if (idx === len - 2) {
+        formatParagraphEnding(item, '; dan');
+      } else {
+        formatParagraphEnding(item, '.');
       }
     }
   }

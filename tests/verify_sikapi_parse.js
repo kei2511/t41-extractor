@@ -33,6 +33,10 @@ const mockTokens = [
   { str: '-', x: 350, y: 610, bold: false, italic: false },
   { str: 'on', x: 355, y: 610, bold: false, italic: false },
   { str: ').', x: 370, y: 610, bold: false, italic: false },
+  { str: '6.', x: 100, y: 595, bold: false, italic: false },
+  { str: 'Penyediaan', x: 115, y: 595, bold: false, italic: false },
+  { str: 'fitur', x: 170, y: 595, bold: false, italic: false },
+  { str: 'kuis dalam bentuk formulir isian dengan hasil real-time.', x: 195, y: 595, bold: false, italic: false },
   { str: '1.2.', x: 50, y: 580, bold: false, italic: false },
   { str: 'Fungsi-fungsi yang tidak diuji', x: 50, y: 565, bold: false, italic: false },
   { str: 'Menu lain yang tidak disebutkan pada poin 1.1 Fungsi-', x: 100, y: 565, bold: false, italic: false },
@@ -47,7 +51,7 @@ res.scope31.forEach((p, idx) => console.log(idx, p.runs.map(r => r.italic ? `<i>
 console.log('=== 3.2 Count:', res.scope32.length, '===');
 res.scope32.forEach((p, idx) => console.log(idx, p.runs.map(r => r.italic ? `<i>${r.text}</i>` : r.text).join('')));
 
-assert.strictEqual(res.scope31.length, 3, 'Section 3.1 must have exactly 3 items (yaitu: must NOT split!)');
+assert.strictEqual(res.scope31.length, 4, 'Section 3.1 must have exactly 4 items (yaitu: and fitur must NOT split!)');
 assert.strictEqual(res.scope32.length, 3, 'Section 3.2 must have 1 T.4.1 item + 2 defaults = 3 items (Fungsi-fungsi must NOT split!)');
 assert(res.scope32[0].runs.map(r => r.text).join('').includes('Fungsi-fungsi yang diuji'), 'Fungsi-fungsi must stay joined');
 console.log('PARSE SCOPE TOKENS RICH PASSED!');
