@@ -963,12 +963,15 @@ function parseScopeTokensRich(tokens) {
 
   // Group tokens into items based on category/numbers
   const categoryHeaders = ['Input:', 'Proses:', 'Output:', 'General:', 'Fitur:'];
+  const nonCategoryColons = /^(yaitu|yakni|antara\s+lain|sebagai\s+berikut|meliputi|terdiri\s+dari|berupa|adalah|seperti|misalnya|contoh|contohnya|berikut):?$/i;
   const rawGroups = [];
   let currentGroup = [];
 
   for (const tok of fixed) {
     const t = tok.str;
-    const isCategory = categoryHeaders.includes(t) || (t.endsWith(':') && t.split(' ').length <= 2 && !t.startsWith('1.1'));
+    const isCategory = categoryHeaders.includes(t) ||
+      (/^(?:Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(t)) ||
+      (t.endsWith(':') && t.split(' ').length <= 2 && !t.startsWith('1.1') && !nonCategoryColons.test(t) && !/^\d+\./.test(t) && !/^[a-z]\./.test(t) && currentGroup.length === 0);
     const isTop = /^\d+\./.test(t) && !t.startsWith('1.1');
     const isSub = /^[a-z]\./.test(t);
 
@@ -999,7 +1002,7 @@ function parseScopeTokensRich(tokens) {
 
         if ((prevStr.length <= 2 && /^[a-zA-Z]+$/.test(prevStr)) || ['Penyemp', 'Ko', 'Li', 'M'].includes(prevStr)) {
           prefixSpace = false;
-        } else if (currStr.startsWith('-') || prevStr.endsWith('-')) {
+        } else if (currStr.startsWith('-') || prevStr.endsWith('-') || prevStr.endsWith('(') || currStr.startsWith(')')) {
           prefixSpace = false;
         } else {
           prefixSpace = true;
@@ -1056,7 +1059,8 @@ function parseScopeTokensRich(tokens) {
     let contentStart12 = -1;
     for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 25); i++) {
       const t = tokens[i].str.trim();
-      if (/1\.2/i.test(t) || /fungsi/i.test(t) || /yang/i.test(t) || /tidak/i.test(t) || /diuji/i.test(t) || /uji/i.test(t) || /cakupan/i.test(t) || /adapun/i.test(t) || /adalah/i.test(t) || /sebagai/i.test(t) || /berikut/i.test(t) || ['-', '–', '—', ':'].includes(t)) {
+      if (/^1\.2\.?$/i.test(t) ||
+          /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|yang\s+tidak\s+di\s*uji|tidak\s+di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
         continue;
       }
       contentStart12 = i;
@@ -1082,19 +1086,42 @@ function parseScopeTokensRich(tokens) {
 
       const raw12 = tokens.slice(contentStart12, contentEnd12);
       const filtered12 = [];
+      let prevTok12 = null;
       for (const tok of raw12) {
         const c = tok.str.trim();
         if (/^T\.4\.\d+$/i.test(c) || /^\d+$/.test(c)) continue;
-        filtered12.push(c);
+        filtered12.push({ str: c, x: tok.x, y: tok.y });
       }
 
-      let fullStr12 = filtered12.join(' ').trim();
-      fullStr12 = fullStr12.replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
+      let fullStr12 = '';
+      for (let idx12 = 0; idx12 < filtered12.length; idx12++) {
+        const curr = filtered12[idx12];
+        if (idx12 === 0) {
+          fullStr12 += curr.str;
+        } else {
+          const prev = filtered12[idx12 - 1];
+          const isNewLine = Math.abs(curr.y - prev.y) > 4;
+          const isHyphenEnd = /[a-zA-Z0-9]-$/.test(prev.str);
+          if (isHyphenEnd) {
+            // Gabung kata ber-strip tanpa spasi (misal: "Fungsi-" + "fungsi" -> "Fungsi-fungsi")
+            fullStr12 += curr.str;
+          } else if (curr.str === '-' && /[a-zA-Z]$/.test(prev.str) && idx12 + 1 < filtered12.length && /^[a-zA-Z]/.test(filtered12[idx12 + 1].str)) {
+            fullStr12 += curr.str;
+          } else if (prev.str.endsWith('-') && prev.str.length > 1 && /^[a-zA-Z]/.test(curr.str) && !/\s-$/.test(prev.str)) {
+            fullStr12 += curr.str;
+          } else if (isNewLine) {
+            fullStr12 += '\n' + curr.str;
+          } else {
+            fullStr12 += ' ' + curr.str;
+          }
+        }
+      }
+      fullStr12 = fullStr12.trim().replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
       if (fullStr12 && !['-', '–', '—', 'tidak ada', 'nihil', '- -'].includes(fullStr12.toLowerCase())) {
-        // Pecah berdasarkan baris baru atau pola penomoran/bullet (misal '1. ... 2. ...')
-        const subParts = fullStr12.split(/(?:\r?\n|(?:\s+|^)(?:[•\-\*]|\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)/).filter(Boolean);
+        // Pecah berdasarkan bullet di awal baris atau pola penomoran list (bukan tanda hubung di tengah kalimat)
+        const subParts = fullStr12.split(/(?:(?:^|\r?\n)\s*[•\-\*]\s+|\s+[•\*]\s+|(?:\r?\n|\s+)(?![0-9]+\.[0-9]+)(?:\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)/).filter(Boolean);
         for (const sp of subParts) {
-          let cleanL = sp.trim().replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+          let cleanL = sp.replace(/\s*\r?\n\s*/g, ' ').trim().replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
           cleanL = cleanL.replace(/[;\.]\s*$/, '').trim();
           if (cleanL && !['-', '–', '—', 'tidak ada', 'nihil'].includes(cleanL.toLowerCase())) {
             t41Items32.push(cleanL);
@@ -1338,7 +1365,7 @@ const ID_STOPWORDS = (typeof T42_DICT !== 'undefined' && T42_DICT.ID_STOPWORDS) 
   'kantor', 'desa', 'kota', 'parameter', 'media', 'berkas',
   'per', 'hari', 'denda', 'perhitungan', 'pertama', 'kali', 'eksternal', 'internal',
   'dilakukan', 'terkait', 'dokumen', 'ketentuan', 'kebijakan', 'aturan', 'seluruh',
-  'semua', 'tiap', 'setiap'
+  'semua', 'tiap', 'setiap', 'menu'
 ]);
 
 /**
@@ -1396,10 +1423,17 @@ function formatPuebiAndForeignText(text) {
     if (ID_STOPWORDS.has(low)) {
       return word;
     }
-    // Kata ulang istilah asing dengan tanda hubung (item-item, file-file, bug-bug)
+    // Kata ulang & kata majemuk istilah asing dengan tanda hubung (item-item, user-friendly, sign-on)
     if (word.includes('-')) {
-      const parts = low.split('-');
+      const parts = low.split('-').filter(Boolean);
+      const hyphenParticles = new Set(['on', 'off', 'in', 'out', 'to', 'up', 'down', 'by', 'friendly', 'based', 'driven', 'ready', 'only', 'time', 'end', 'side', 'level', 'step']);
       if (parts.length === 2 && parts[0] === parts[1] && FOREIGN_WORDS.has(parts[0])) {
+        return `<i>${word}</i>`;
+      }
+      if (parts.length >= 2 &&
+          !parts.some(pt => ID_STOPWORDS.has(pt)) &&
+          parts.some(pt => FOREIGN_WORDS.has(pt)) &&
+          parts.every(pt => FOREIGN_WORDS.has(pt) || hyphenParticles.has(pt))) {
         return `<i>${word}</i>`;
       }
     }
@@ -1438,8 +1472,22 @@ function applyPuebiAndForeignFormatting(paragraphs) {
   for (const p of paragraphs) {
     if (!p.runs || !p.runs.length) continue;
 
-    const newRuns = [];
+    // Gabungkan run berurutan yang memiliki atribut bold & italic sama
+    // agar frasa multi-kata/tanda hubung (seperti "user-friendly", "single sign-on", "User Acceptance Test")
+    // tidak terpecah antar token PDF.
+    const mergedRuns = [];
     for (const r of p.runs) {
+      if (!r.text) continue;
+      const prev = mergedRuns[mergedRuns.length - 1];
+      if (prev && (!!prev.bold === !!r.bold) && (!!prev.italic === !!r.italic)) {
+        prev.text += r.text;
+      } else {
+        mergedRuns.push({ text: r.text, bold: !!r.bold, italic: !!r.italic });
+      }
+    }
+
+    const newRuns = [];
+    for (const r of mergedRuns) {
       if (r.italic || !r.text || !r.text.trim()) {
         newRuns.push(r);
         continue;
@@ -1599,7 +1647,7 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
         inOl = true;
       }
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `  <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}\n`;
+      html += `  <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}\n`;
       html += `    <ol type="a" style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
       inSubOl = true;
       inCategoryGroup = true;
@@ -1610,7 +1658,7 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
       closeOl();
       inCategoryGroup = false;
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `<p style="${baseFont} margin: 0 0 8pt 0; margin-left: 18pt; text-indent: -18pt;">- &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
+      html += `<p style="${baseFont} margin: 0; margin-left: 18pt; text-indent: -18pt;">- &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
       continue;
     }
 
@@ -1625,7 +1673,7 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
         inSubOl = true;
       }
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `      <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+      html += `      <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}</li>\n`;
     } else if (hasExplicitNumber || p.level === 0) {
       // Poin utama nomor (1., 2., 3.)
       closeSubOl();
@@ -1642,14 +1690,14 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
       const nextIsSub = nextP && (nextHasLetter || (nextP.level >= 1 && !nextHasNumber && !nextP.isCategory));
 
       if (nextIsSub) {
-        html += `  <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}\n`;
+        html += `  <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}\n`;
       } else {
-        html += `  <li style="${baseFont} margin-bottom: 8pt;">${renderRunsToHtml(stripped.runs)}</li>\n`;
+        html += `  <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}</li>\n`;
       }
     } else {
       closeOl();
       inCategoryGroup = false;
-      html += `<p style="${baseFont} margin: 0 0 8pt 0;">${renderRunsToHtml(rawRuns)}</p>\n`;
+      html += `<p style="${baseFont} margin: 0;">${renderRunsToHtml(rawRuns)}</p>\n`;
     }
   }
 
@@ -2003,12 +2051,12 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
     ind.setAttributeNS(W_NS, "w:hanging", hangingTwips);
     pPr.appendChild(ind);
 
-    // Spacing: Line and paragraph spacing 1.15 lines (276 twips, auto line rule, before 0, after 8pt/160twips)
+    // Spacing: Line spacing 1.15 lines (276 twips, auto line rule, before 0, after 0)
     const spacing = xmlDoc.createElementNS(W_NS, "w:spacing");
     spacing.setAttributeNS(W_NS, "w:line", "276");
     spacing.setAttributeNS(W_NS, "w:lineRule", "auto");
     spacing.setAttributeNS(W_NS, "w:before", "0");
-    spacing.setAttributeNS(W_NS, "w:after", "160");
+    spacing.setAttributeNS(W_NS, "w:after", "0");
     pPr.appendChild(spacing);
 
     // Set font style Bookman Old Style 10pt for paragraph mark

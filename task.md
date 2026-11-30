@@ -1,4 +1,4 @@
-# Task Tracker: Revisi Ekstraktor T.4.1 ke T.4.2
+ # Task Tracker: Revisi Ekstraktor T.4.1 ke T.4.2
 
 Daftar urutan revisi yang dieksekusi bertahap (Alur Efisien: Data -> Teks -> Output):
 

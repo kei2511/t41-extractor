@@ -793,7 +793,7 @@ def extract_scope_1_2_from_docx_paragraphs(all_p):
                 continue
 
             # Pecah jika terdapat penomoran manual berurutan dalam satu paragraf (misal '1. ... 2. ...')
-            parts = re.split(r'(?:\s+|^)(?:[•\-\*]|\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+', clean_t)
+            parts = re.split(r'(?:(?:^|\r?\n)\s*[•\-\*]\s+|\s+[•\*]\s+|(?:\r?\n|\s+)(?![0-9]+\.[0-9]+)(?:\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)', clean_t)
             for p in parts:
                 if not p:
                     continue
@@ -888,12 +888,12 @@ def populate_cell_paragraphs(target_cell, items, ns):
             ind = ET.SubElement(pPr, f"{{{ns['w']}}}ind")
             ind.set(f"{{{ns['w']}}}left", "400")
 
-        # Line spacing 1.15 lines (w:line="276", w:lineRule="auto", before="0", after="160" / 8pt)
+        # Line spacing 1.15 lines (w:line="276", w:lineRule="auto", before="0", after="0")
         spacing = ET.SubElement(pPr, f"{{{ns['w']}}}spacing")
         spacing.set(f"{{{ns['w']}}}line", "276")
         spacing.set(f"{{{ns['w']}}}lineRule", "auto")
         spacing.set(f"{{{ns['w']}}}before", "0")
-        spacing.set(f"{{{ns['w']}}}after", "160")
+        spacing.set(f"{{{ns['w']}}}after", "0")
 
         # Format teks dengan aturan PUEBI & cetak miring istilah asing
         formatted_html = format_puebi_and_foreign_text(clean_l)
@@ -1096,7 +1096,7 @@ try {{
                     $c.Range.Paragraphs.LineSpacingRule = 5
                     $c.Range.Paragraphs.LineSpacing = 13.8
                     $c.Range.Paragraphs.SpaceBefore = 0
-                    $c.Range.Paragraphs.SpaceAfter = 8
+                    $c.Range.Paragraphs.SpaceAfter = 0
                 }} elseif ($cellText -match "yang diuji" -and (Test-Path $html31Path)) {{
                     $c = $table.Cell($r, 2)
                     $c.Range.Delete()
@@ -1109,7 +1109,7 @@ try {{
                     $c.Range.Paragraphs.LineSpacingRule = 5
                     $c.Range.Paragraphs.LineSpacing = 13.8
                     $c.Range.Paragraphs.SpaceBefore = 0
-                    $c.Range.Paragraphs.SpaceAfter = 8
+                    $c.Range.Paragraphs.SpaceAfter = 0
                 }}
             }} catch {{}}
         }}
