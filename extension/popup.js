@@ -744,8 +744,10 @@ async function extractScopeFromDocx(arrayBuffer) {
       }
 
       // Check if this paragraph is indeed the START of the functions list:
-      // Must start with "1." or "Input:" or "Fungsi Input" or similar
+      // Must start with "1.", "a.", bullet, or "Input:" / "Fungsi Input" or similar
       const isActualFirstItem = /^\d+\.\s+/i.test(txt) ||
+                                /^[a-z]\.\s+/i.test(txt) ||
+                                /^[•\-\*]\s+/i.test(txt) ||
                                 /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?/i.test(txt) ||
                                 /^Modul\s+[A-Z0-9]/i.test(txt) && /:/i.test(txt);
       if (!isActualFirstItem) {
@@ -926,16 +928,19 @@ function parseScopeTokensRich(tokens) {
 
     // Skip section headers & intro sentences before actual list begins
     if (!hasStarted) {
-      if (/Fungsi\s*-\s*fungsi\s+yang\s+di\s*uji/i.test(t) ||
+      if (/Fungsi\s*-\s*fungsi\s+yang\s+(akan\s+)?di\s*uji/i.test(t) ||
           /(^|\b)\d+\.\d+\.?/i.test(t) ||
           /sebagai\s+berikut/i.test(t) ||
+          /meliputi\s*:?$/i.test(t) ||
           /diuji\s+untuk/i.test(t) ||
           /adalah/i.test(t) ||
           /akan\s+dibangun/i.test(t)) {
         continue;
       }
 
-      if (/^\d+\./.test(t) && !t.startsWith('1.1')) {
+      if ((/^\d+\./.test(t) && !t.startsWith('1.1') && !t.startsWith('1.2')) ||
+          /^[a-z]\./i.test(t) ||
+          /^[•▪▫◦\*]/.test(t)) {
         hasStarted = true;
       } else if (['Input', 'Input:', 'Proses', 'Proses:', 'Output', 'Output:'].includes(t) || /^(Fungsi\s+)?(Input|Proses|Output)/i.test(t)) {
         hasStarted = true;
@@ -1063,7 +1068,7 @@ function parseScopeTokensRich(tokens) {
     for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 25); i++) {
       const t = tokens[i].str.trim();
       if (/^1\.2\.?(?:\s+Fungsi[\s\-]*(?:fungsi(?:\s+yang(?:\s+tidak(?:\s+di\s*uji)?)?)?)?)?$/i.test(t) ||
-          /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|yang\s+tidak\s+di\s*uji|tidak\s+di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
+          /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|yang\s+tidak(\s+di(\s*uji)?)?|tidak\s+di(\s*uji)?|di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
         continue;
       }
       contentStart12 = i;
@@ -1120,13 +1125,13 @@ function parseScopeTokensRich(tokens) {
         }
       }
       fullStr12 = fullStr12.trim().replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
-      fullStr12 = fullStr12.replace(/^(?:\d+\.\d+\.?\s*)?Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji\s*[:\-–—\s]*/i, '').trim();
+      fullStr12 = fullStr12.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:yang\s+tidak\s+di\s*uji)\s*[:\-–—\s]*/i, '').trim();
       if (fullStr12 && !/^[\-\–\—\s.;:]+$/.test(fullStr12) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(fullStr12.toLowerCase())) {
         // Pecah berdasarkan bullet di awal baris atau pola penomoran list (bukan tanda hubung di tengah kalimat)
         const subParts = fullStr12.split(/(?:(?:^|\r?\n)\s*[•\-\*]\s+|\s+[•\*]\s+|(?:\r?\n|\s+)(?![0-9]+\.[0-9]+)(?:\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)/).filter(Boolean);
         for (const sp of subParts) {
           let cleanL = sp.replace(/\s*\r?\n\s*/g, ' ').trim().replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
-          cleanL = cleanL.replace(/^(?:\d+\.\d+\.?\s*)?Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji\s*[:\-–—\s]*/i, '').trim();
+          cleanL = cleanL.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:yang\s+tidak\s+di\s*uji)\s*[:\-–—\s]*/i, '').trim();
           cleanL = cleanL.replace(/[;\.]\s*$/, '').trim();
           if (cleanL && !/^[\-\–\—\s.;:]+$/.test(cleanL) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(cleanL.toLowerCase())) {
             t41Items32.push(cleanL);

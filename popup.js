@@ -726,28 +726,30 @@ async function extractScopeFromDocx(arrayBuffer) {
     // e.g. "1.1.", "1.1. Fungsi-fungsi yang diuji", "3.1. Fungsi-fungsi yang diuji",
     // or introductory sentence like "Adapun fungsi-fungsi yang akan dibangun... adalah sebagai berikut:"
     if (/Fungsi\s*-\s*fungsi\s+yang\s+di\s*uji/i.test(txt) ||
-        /(^|\b)\d+\.\d+\.?\s*(Ruang\s+Lingkup)?$/i.test(txt) ||
-        /^(Ruang\s+Lingkup)$/i.test(txt)) {
+      /(^|\b)\d+\.\d+\.?\s*(Ruang\s+Lingkup)?$/i.test(txt) ||
+      /^(Ruang\s+Lingkup)$/i.test(txt)) {
       continue;
     }
-    
+
     // Skip any introductory sentences before the actual list items
     // (e.g. "...telah diuji...", "...adalah sebagai berikut:", "sebagai berikut:", "...Modul Laporan...adalah")
     if (!hasStarted) {
       if (/sebagai\s+berikut\s*:?$/i.test(txt) ||
-          /adalah\s*:?$/i.test(txt) ||
-          /diuji\s+untuk/i.test(txt) ||
-          /telah\s+diuji/i.test(txt) ||
-          /akan\s+dibangun/i.test(txt) ||
-          /(adapun|berikut)\s+ini/i.test(txt)) {
+        /adalah\s*:?$/i.test(txt) ||
+        /diuji\s+untuk/i.test(txt) ||
+        /telah\s+diuji/i.test(txt) ||
+        /akan\s+dibangun/i.test(txt) ||
+        /(adapun|berikut)\s+ini/i.test(txt)) {
         continue;
       }
 
       // Check if this paragraph is indeed the START of the functions list:
-      // Must start with "1." or "Input:" or "Fungsi Input" or similar
+      // Must start with "1.", "a.", bullet, or "Input:" / "Fungsi Input" or similar
       const isActualFirstItem = /^\d+\.\s+/i.test(txt) ||
-                                /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?/i.test(txt) ||
-                                /^Modul\s+[A-Z0-9]/i.test(txt) && /:/i.test(txt);
+        /^[a-z]\.\s+/i.test(txt) ||
+        /^[•\-\*]\s+/i.test(txt) ||
+        /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?/i.test(txt) ||
+        /^Modul\s+[A-Z0-9]/i.test(txt) && /:/i.test(txt);
       if (!isActualFirstItem) {
         continue; // Skip any residual introductory narrative text
       }
@@ -869,9 +871,9 @@ async function extractScopeFromPdf(arrayBuffer) {
       if (str.length > 0) {
         const fontDesc = fontInfoMap[item.fontName] || (item.fontName || '').toLowerCase();
         const isBold = fontDesc.includes('bold') || fontDesc.includes('-bd') || fontDesc.includes('_bd') ||
-                       fontDesc.includes('heavy') || fontDesc.includes('black') || /bold/i.test(fontDesc);
+          fontDesc.includes('heavy') || fontDesc.includes('black') || /bold/i.test(fontDesc);
         const isItalic = fontDesc.includes('italic') || fontDesc.includes('-it') || fontDesc.includes('_it') ||
-                         fontDesc.includes('oblique') || /italic/i.test(fontDesc);
+          fontDesc.includes('oblique') || /italic/i.test(fontDesc);
 
         rawTokens.push({
           str: item.str,
@@ -926,16 +928,19 @@ function parseScopeTokensRich(tokens) {
 
     // Skip section headers & intro sentences before actual list begins
     if (!hasStarted) {
-      if (/Fungsi\s*-\s*fungsi\s+yang\s+di\s*uji/i.test(t) ||
-          /(^|\b)\d+\.\d+\.?/i.test(t) ||
-          /sebagai\s+berikut/i.test(t) ||
-          /diuji\s+untuk/i.test(t) ||
-          /adalah/i.test(t) ||
-          /akan\s+dibangun/i.test(t)) {
+      if (/Fungsi\s*-\s*fungsi\s+yang\s+(akan\s+)?di\s*uji/i.test(t) ||
+        /(^|\b)\d+\.\d+\.?/i.test(t) ||
+        /sebagai\s+berikut/i.test(t) ||
+        /meliputi\s*:?$/i.test(t) ||
+        /diuji\s+untuk/i.test(t) ||
+        /adalah/i.test(t) ||
+        /akan\s+dibangun/i.test(t)) {
         continue;
       }
 
-      if (/^\d+\./.test(t) && !t.startsWith('1.1')) {
+      if ((/^\d+\./.test(t) && !t.startsWith('1.1') && !t.startsWith('1.2')) ||
+          /^[a-z]\./i.test(t) ||
+          /^[•▪▫◦\*]/.test(t)) {
         hasStarted = true;
       } else if (['Input', 'Input:', 'Proses', 'Proses:', 'Output', 'Output:'].includes(t) || /^(Fungsi\s+)?(Input|Proses|Output)/i.test(t)) {
         hasStarted = true;
@@ -1032,7 +1037,7 @@ function parseScopeTokensRich(tokens) {
       const isSubLetter = /^[a-zA-Z][\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText);
       const isBullet = /^[•\-\*]\s+/.test(fullText);
       const isCategoryHeader = /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) || (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
-      
+
       let level = 0;
       if (isSubLetter || isBullet) {
         level = 1;
@@ -1063,7 +1068,7 @@ function parseScopeTokensRich(tokens) {
     for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 25); i++) {
       const t = tokens[i].str.trim();
       if (/^1\.2\.?(?:\s+Fungsi[\s\-]*(?:fungsi(?:\s+yang(?:\s+tidak(?:\s+di\s*uji)?)?)?)?)?$/i.test(t) ||
-          /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|yang\s+tidak\s+di\s*uji|tidak\s+di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
+        /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|yang\s+tidak(\s+di(\s*uji)?)?|tidak\s+di(\s*uji)?|di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
         continue;
       }
       contentStart12 = i;
@@ -1120,13 +1125,13 @@ function parseScopeTokensRich(tokens) {
         }
       }
       fullStr12 = fullStr12.trim().replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
-      fullStr12 = fullStr12.replace(/^(?:\d+\.\d+\.?\s*)?Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji\s*[:\-–—\s]*/i, '').trim();
+      fullStr12 = fullStr12.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:yang\s+tidak\s+di\s*uji)\s*[:\-–—\s]*/i, '').trim();
       if (fullStr12 && !/^[\-\–\—\s.;:]+$/.test(fullStr12) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(fullStr12.toLowerCase())) {
         // Pecah berdasarkan bullet di awal baris atau pola penomoran list (bukan tanda hubung di tengah kalimat)
         const subParts = fullStr12.split(/(?:(?:^|\r?\n)\s*[•\-\*]\s+|\s+[•\*]\s+|(?:\r?\n|\s+)(?![0-9]+\.[0-9]+)(?:\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)/).filter(Boolean);
         for (const sp of subParts) {
           let cleanL = sp.replace(/\s*\r?\n\s*/g, ' ').trim().replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
-          cleanL = cleanL.replace(/^(?:\d+\.\d+\.?\s*)?Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji\s*[:\-–—\s]*/i, '').trim();
+          cleanL = cleanL.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:yang\s+tidak\s+di\s*uji)\s*[:\-–—\s]*/i, '').trim();
           cleanL = cleanL.replace(/[;\.]\s*$/, '').trim();
           if (cleanL && !/^[\-\–\—\s.;:]+$/.test(cleanL) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(cleanL.toLowerCase())) {
             t41Items32.push(cleanL);
@@ -1287,7 +1292,7 @@ function formatParagraphEnding(paragraph, suffix) {
 if (typeof T42_DICT === 'undefined' && typeof require !== 'undefined') {
   try {
     globalThis.T42_DICT = require('./libs/dictionary.js');
-  } catch (e) {}
+  } catch (e) { }
 }
 
 const FOREIGN_PHRASES = (typeof T42_DICT !== 'undefined' && T42_DICT.FOREIGN_PHRASES) || [
@@ -1479,9 +1484,9 @@ function formatPuebiAndForeignText(text) {
         return `<i>${word}</i>`;
       }
       if (parts.length >= 2 &&
-          !parts.some(pt => ID_STOPWORDS.has(pt)) &&
-          parts.some(pt => FOREIGN_WORDS.has(pt)) &&
-          parts.every(pt => FOREIGN_WORDS.has(pt) || hyphenParticles.has(pt))) {
+        !parts.some(pt => ID_STOPWORDS.has(pt)) &&
+        parts.some(pt => FOREIGN_WORDS.has(pt)) &&
+        parts.every(pt => FOREIGN_WORDS.has(pt) || hyphenParticles.has(pt))) {
         return `<i>${word}</i>`;
       }
     }
@@ -2011,7 +2016,7 @@ if (btnPrintPdf) {
     if (win) {
       win.focus();
       setTimeout(() => {
-        try { win.print(); } catch (e) {}
+        try { win.print(); } catch (e) { }
       }, 500);
     } else {
       showToast("Pop-up diblokir browser, mohon izinkan pop-up untuk mencetak PDF! ⚠️");
@@ -2251,12 +2256,12 @@ function saveInjectedBufferToDB(buffer) {
         store.put(buffer, "latestDocx");
         tx.oncomplete = () => {
           clearTimeout(timer);
-          try { db.close(); } catch (_) {}
+          try { db.close(); } catch (_) { }
           resolve();
         };
         tx.onerror = () => {
           clearTimeout(timer);
-          try { db.close(); } catch (_) {}
+          try { db.close(); } catch (_) { }
           reject(tx.error);
         };
       };
