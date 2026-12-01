@@ -930,6 +930,10 @@ def populate_cell_paragraphs(target_cell, items, ns):
         spacing.set(f"{{{ns['w']}}}before", "0")
         spacing.set(f"{{{ns['w']}}}after", "0")
 
+        # Alignment: Justify (rata kiri-kanan)
+        jc = ET.SubElement(pPr, f"{{{ns['w']}}}jc")
+        jc.set(f"{{{ns['w']}}}val", "both")
+
         # Format teks dengan aturan PUEBI & cetak miring istilah asing
         formatted_html = format_puebi_and_foreign_text(clean_l)
         runs_data = html_to_runs(formatted_html)
@@ -1132,6 +1136,7 @@ try {{
                     $c.Range.Paragraphs.LineSpacing = 13.8
                     $c.Range.Paragraphs.SpaceBefore = 0
                     $c.Range.Paragraphs.SpaceAfter = 0
+                    $c.Range.Paragraphs.Alignment = 3
                 }} elseif ($cellText -match "yang diuji" -and (Test-Path $html31Path)) {{
                     $c = $table.Cell($r, 2)
                     $c.Range.Delete()
@@ -1145,6 +1150,7 @@ try {{
                     $c.Range.Paragraphs.LineSpacing = 13.8
                     $c.Range.Paragraphs.SpaceBefore = 0
                     $c.Range.Paragraphs.SpaceAfter = 0
+                    $c.Range.Paragraphs.Alignment = 3
                 }}
             }} catch {{}}
         }}

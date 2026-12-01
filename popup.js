@@ -877,11 +877,14 @@ async function extractScopeFromPdf(arrayBuffer) {
 
         rawTokens.push({
           str: item.str,
+          rawStr: item.str,
           fontName: item.fontName,
           bold: isBold,
           italic: isItalic,
           x: item.transform[4],
-          y: item.transform[5]
+          y: item.transform[5],
+          w: item.width || 0,
+          fontSize: Math.hypot(item.transform[0], item.transform[1]) || 10
         });
       }
     }
@@ -1007,11 +1010,22 @@ function parseScopeTokensRich(tokens) {
         const prevTok = group[idx - 1];
         const prevStr = prevTok.str;
         const currStr = tok.str;
+        const sameLine = typeof prevTok.y === 'number' && typeof tok.y === 'number' && Math.abs(tok.y - prevTok.y) <= 4;
 
-        if ((prevStr.length <= 2 && /^[a-zA-Z]+$/.test(prevStr)) || ['Penyemp', 'Ko', 'Li', 'M'].includes(prevStr) || (/[“"][A-Z]$/.test(prevStr) && /^[a-z]/.test(currStr))) {
+        if (currStr.startsWith('-') || prevStr.endsWith('-') || prevStr.endsWith('(') || currStr.startsWith(')')) {
           prefixSpace = false;
-        } else if (currStr.startsWith('-') || prevStr.endsWith('-') || prevStr.endsWith('(') || currStr.startsWith(')')) {
+        } else if (['Penyemp', 'Ko', 'Li', 'M'].includes(prevStr) || (/[“"][A-Z]$/.test(prevStr) && /^[a-z]/.test(currStr))) {
           prefixSpace = false;
+        } else if (sameLine && typeof prevTok.w === 'number' && prevTok.w > 0 && typeof prevTok.x === 'number' && typeof tok.x === 'number') {
+          // Gunakan jarak koordinat PDF asli: jika token menempel tanpa spasi (gap < ~14% fontSize), gabung tanpa spasi
+          const hasExplicitRawSpace = (prevTok.rawStr && /\s$/.test(prevTok.rawStr)) || (tok.rawStr && /^\s/.test(tok.rawStr));
+          if (hasExplicitRawSpace) {
+            prefixSpace = true;
+          } else {
+            const gap = tok.x - (prevTok.x + prevTok.w);
+            const spaceThreshold = Math.max(1.2, (prevTok.fontSize || 10) * 0.14);
+            prefixSpace = gap >= spaceThreshold;
+          }
         } else {
           prefixSpace = true;
         }
@@ -1637,7 +1651,7 @@ function renderRunsToHtml(runs) {
 function convertParagraphsToNativeWordHtml(paragraphs) {
   if (!paragraphs || paragraphs.length === 0) return '';
 
-  const baseFont = "font-family: 'Bookman Old Style', serif; font-size: 10.0pt; line-height: 1.15; mso-ascii-font-family: 'Bookman Old Style'; mso-hansi-font-family: 'Bookman Old Style'; mso-bidi-font-family: 'Bookman Old Style';";
+  const baseFont = "font-family: 'Bookman Old Style', serif; font-size: 10.0pt; line-height: 1.15; text-align: justify; mso-ascii-font-family: 'Bookman Old Style'; mso-hansi-font-family: 'Bookman Old Style'; mso-bidi-font-family: 'Bookman Old Style';";
   let html = `<div style="${baseFont}">\n`;
 
   let inOl = false;
@@ -1966,6 +1980,7 @@ if (btnPrintPdf) {
   }
   table.t42-table td.col-content {
     width: 72%;
+    text-align: justify;
   }
   ol {
     margin: 0;
@@ -2175,6 +2190,11 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
     spacing.setAttributeNS(W_NS, "w:before", "0");
     spacing.setAttributeNS(W_NS, "w:after", "0");
     pPr.appendChild(spacing);
+
+    // Alignment: Justify (rata kiri-kanan) untuk 3.1 dan 3.2
+    const jc = xmlDoc.createElementNS(W_NS, "w:jc");
+    jc.setAttributeNS(W_NS, "w:val", "both");
+    pPr.appendChild(jc);
 
     // Set font style Bookman Old Style 10pt for paragraph mark
     const pRPr = xmlDoc.createElementNS(W_NS, "w:rPr");
