@@ -942,8 +942,8 @@ function parseScopeTokensRich(tokens) {
       }
 
       if ((/^\d+\./.test(t) && !t.startsWith('1.1') && !t.startsWith('1.2')) ||
-          /^[a-z]\./i.test(t) ||
-          /^[•▪▫◦\*]/.test(t)) {
+        /^[a-z]\./i.test(t) ||
+        /^[•▪▫◦\*]/.test(t)) {
         hasStarted = true;
       } else if (['Input', 'Input:', 'Proses', 'Proses:', 'Output', 'Output:'].includes(t) || /^(Fungsi\s+)?(Input|Proses|Output)/i.test(t)) {
         hasStarted = true;
@@ -981,12 +981,14 @@ function parseScopeTokensRich(tokens) {
     const isCategory = categoryHeaders.includes(t) ||
       /^(?:Fungsi\s+)(Input|Proses|Output|General|Fitur):?$/i.test(t) ||
       (/^(Input|Proses|Output|General|Fitur)$/.test(t) && isNewLine) ||
-      (t.endsWith(':') && t.split(' ').length <= 2 && !t.startsWith('1.1') && !nonCategoryColons.test(t) && !/^\d+\./.test(t) && !/^[a-z]\./.test(t) && currentGroup.length === 0);
-    const isTop = /^\d+\./.test(t) && !t.startsWith('1.1');
+      (t.endsWith(':') && t.split(' ').length <= 2 && !t.startsWith('1.1') && !nonCategoryColons.test(t) && !/^\d+\./.test(t) && !/^[a-zA-Z]\./.test(t) && currentGroup.length === 0);
+    const isTop = /^\d+\./.test(t) && !t.startsWith('1.1') && !t.startsWith('1.2');
+    const isUpperCat = /^[A-Z]\./.test(t) && isNewLine;
     const isSub = /^[a-z]\./.test(t);
     const isBullet = /^[•▪▫◦]/.test(t) || (/^[\-\*]$/.test(t) && isNewLine);
 
-    if (isCategory || isTop || isSub || isBullet) {
+    const isLoneMarkerInGroup = currentGroup.length === 1 && /^(?:\d+|[a-zA-Z])[\.\)]$/.test(currentGroup[0].str.trim()) && !isNewLine;
+    if (!isLoneMarkerInGroup && (isCategory || isTop || isUpperCat || isSub || isBullet)) {
       if (currentGroup.length > 0) {
         rawGroups.push(currentGroup);
         currentGroup = [];
@@ -1048,9 +1050,10 @@ function parseScopeTokensRich(tokens) {
       // - Berupa sub-huruf seperti 'a.', 'b.', 'c.'
       // - Berupa list '(1)', '(a)', atau bullet '•', '-'
       // - Berupa poin nomor (misal '1. Unggah...') yang berada di bawah header kategori (seperti 'Fungsi Input', 'Input:')
-      const isSubLetter = /^[a-zA-Z][\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText);
+      const isUpperCategory = /^[A-Z]\.\s*/.test(fullText);
+      const isSubLetter = /^[a-z][\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText);
       const isBullet = /^[•\-\*]\s+/.test(fullText);
-      const isCategoryHeader = /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) || (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
+      const isCategoryHeader = isUpperCategory || /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) || (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
 
       let level = 0;
       if (isSubLetter || isBullet) {
@@ -1139,13 +1142,13 @@ function parseScopeTokensRich(tokens) {
         }
       }
       fullStr12 = fullStr12.trim().replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
-      fullStr12 = fullStr12.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:yang\s+tidak\s+di\s*uji)\s*[:\-–—\s]*/i, '').trim();
+      fullStr12 = fullStr12.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:(?:yang\s+)?(?:tidak\s+)?di\s*uji)\s*[:\-–—\s]*/i, '').trim();
       if (fullStr12 && !/^[\-\–\—\s.;:]+$/.test(fullStr12) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(fullStr12.toLowerCase())) {
         // Pecah berdasarkan bullet di awal baris atau pola penomoran list (bukan tanda hubung di tengah kalimat)
         const subParts = fullStr12.split(/(?:(?:^|\r?\n)\s*[•\-\*]\s+|\s+[•\*]\s+|(?:\r?\n|\s+)(?![0-9]+\.[0-9]+)(?:\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)/).filter(Boolean);
         for (const sp of subParts) {
           let cleanL = sp.replace(/\s*\r?\n\s*/g, ' ').trim().replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
-          cleanL = cleanL.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:yang\s+tidak\s+di\s*uji)\s*[:\-–—\s]*/i, '').trim();
+          cleanL = cleanL.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:(?:yang\s+)?(?:tidak\s+)?di\s*uji)\s*[:\-–—\s]*/i, '').trim();
           cleanL = cleanL.replace(/[;\.]\s*$/, '').trim();
           if (cleanL && !/^[\-\–\—\s.;:]+$/.test(cleanL) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(cleanL.toLowerCase())) {
             t41Items32.push(cleanL);
@@ -2062,7 +2065,12 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
     targetCell.appendChild(tcPr);
   }
 
-  // Cek apakah dokumen memiliki kategori bertingkat (misal "Fungsi Input", "Fungsi Proses", dll.)
+  // Cek apakah dokumen memiliki kategori huruf besar (A., B., C. -> 1., 2., 3. -> a., b.) atau kategori biasa
+  const hasUpperCategories = !isSection32 && paragraphs.some(p => {
+    const t = ((p.runs || p) || []).map(r => r.text).join('').trim();
+    return /^[A-Z]\.\s+/.test(t);
+  });
+
   const hasCategories = paragraphs.some(p => {
     const t = ((p.runs || p) || []).map(r => r.text).join('').trim();
     const clean = t.replace(/^[•\-\*]\s+/, '').trim();
@@ -2108,6 +2116,22 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
       targetLevel = 0;
       leftTwips = "720";
       hangingTwips = "360";
+    } else if (hasUpperCategories) {
+      // Pola 3 tingkat: A., B., C. (ilvl 0) -> 1., 2., 3. (ilvl 1) -> a., b., c. (ilvl 2)
+      paraNumId = "988";
+      if (/^[A-Z]\.\s+/.test(fullText)) {
+        targetLevel = 0;
+        leftTwips = "360";
+        hangingTwips = "360";
+      } else if (/^\d+[\.\)]\s*/.test(fullText)) {
+        targetLevel = 1;
+        leftTwips = "720";
+        hangingTwips = "360";
+      } else {
+        targetLevel = 2;
+        leftTwips = "1080";
+        hangingTwips = "360";
+      }
     } else if (hasCategories) {
       const isCategoryHeader = pItem.isCategory ||
         /^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
@@ -2393,20 +2417,22 @@ async function generateInjectedDocx() {
       extraAbstracts += `<w:abstractNum w:abstractNumId="9998"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
     }
 
-    // Bersihkan entri num 989, 990-999 lama jika ada
-    numXmlStr = numXmlStr.replace(/<w:num\s+[^>]*w:numId="(?:989|99\d)"[\s\S]*?<\/w:num>/g, '');
-    numXmlStr = numXmlStr.replace(/<w:abstractNum\s+[^>]*w:abstractNumId="999[789]"[\s\S]*?<\/w:abstractNum>/g, '');
+    // Bersihkan entri num 988, 989, 990-999 lama jika ada
+    numXmlStr = numXmlStr.replace(/<w:num\s+[^>]*w:numId="(?:98[89]|99\d)"[\s\S]*?<\/w:num>/g, '');
+    numXmlStr = numXmlStr.replace(/<w:abstractNum\s+[^>]*w:abstractNumId="999[6789]"[\s\S]*?<\/w:abstractNum>/g, '');
 
-    // Pastikan abstractNum 9997 untuk Bullet (•) 3.1 selalu tersedia
+    // Pastikan abstractNum 9997 untuk Bullet (•) 3.1 dan 9996 untuk A. -> 1. -> a. selalu tersedia
     extraAbstracts += `<w:abstractNum w:abstractNumId="9997"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
+    extraAbstracts += `<w:abstractNum w:abstractNumId="9996" w15:restartNumberingAfterBreak="0" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperLetter"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl><w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%2."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl><w:lvl w:ilvl="2"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%3."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="1080" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
 
-    // Daftarkan numId 999 & 997..990 (untuk 1./a.), numId 998 (dash 3.2), dan numId 989 (bullet • 3.1)
+    // Daftarkan numId 999 & 997..990 (untuk 1./a.), numId 998 (dash 3.2), numId 989 (bullet • 3.1), dan numId 988 (A. -> 1. -> a.)
     let extraNums31 = `<w:num w:numId="999"><w:abstractNumId w:val="${outlineAbsId}"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride><w:lvlOverride w:ilvl="1"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`;
     for (let rId = 997; rId >= 990; rId--) {
       extraNums31 += `<w:num w:numId="${rId}"><w:abstractNumId w:val="${outlineAbsId}"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride><w:lvlOverride w:ilvl="1"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`;
     }
     const newNum32 = `<w:num w:numId="998"><w:abstractNumId w:val="${dashAbsId}"/></w:num>`;
     const newNumBullet = `<w:num w:numId="989"><w:abstractNumId w:val="9997"/></w:num>`;
+    const newNumUpper = `<w:num w:numId="988"><w:abstractNumId w:val="9996"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`;
 
     if (extraAbstracts && numXmlStr.includes("<w:num ")) {
       numXmlStr = numXmlStr.replace("<w:num ", extraAbstracts + "<w:num ");
@@ -2414,7 +2440,7 @@ async function generateInjectedDocx() {
       numXmlStr = numXmlStr.replace("</w:numbering>", extraAbstracts + "</w:numbering>");
     }
 
-    numXmlStr = numXmlStr.replace("</w:numbering>", `${extraNums31}${newNum32}${newNumBullet}</w:numbering>`);
+    numXmlStr = numXmlStr.replace("</w:numbering>", `${extraNums31}${newNum32}${newNumBullet}${newNumUpper}</w:numbering>`);
     zip.file("word/numbering.xml", numXmlStr);
   } else {
     // Jika template belum memiliki numbering.xml sama sekali
