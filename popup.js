@@ -112,14 +112,22 @@ function getParagraphsFromEditor() {
   for (const el of elementsToProcess) {
     if (el === resultEditor && pContainers.length > 0) continue;
 
-    // Detect level from class or style
+    // Detect level from data-level, class, or style
     let level = 0;
-    if (el.classList && el.classList.contains('level-1')) level = 1;
-    else if (el.classList && el.classList.contains('level-2')) level = 2;
-    else if (el.style && (el.style.paddingLeft || el.style.marginLeft)) {
-      const pad = parseInt(el.style.paddingLeft || el.style.marginLeft, 10);
-      if (pad >= 40) level = 2;
-      else if (pad >= 15) level = 1;
+    const rawDataLevel = el.getAttribute ? el.getAttribute('data-level') : null;
+    const hasExplicitLevel = rawDataLevel !== null && rawDataLevel !== '';
+    if (hasExplicitLevel) {
+      level = parseInt(rawDataLevel, 10);
+    } else if (el.classList) {
+      const clsMatch = Array.from(el.classList).find(c => /^level-(-?\d+)$/.test(c));
+      if (clsMatch) {
+        level = parseInt(clsMatch.match(/^level-(-?\d+)$/)[1], 10);
+      } else if (el.style && (el.style.paddingLeft || el.style.marginLeft)) {
+        const pad = parseInt(el.style.paddingLeft || el.style.marginLeft, 10);
+        if (pad >= 55) level = 3;
+        else if (pad >= 35) level = 2;
+        else if (pad >= 15) level = 1;
+      }
     }
 
     const runs = [];
@@ -145,14 +153,15 @@ function getParagraphsFromEditor() {
     traverse(el, false, false);
     const fullText = runs.map(r => r.text).join('').trim();
     if (fullText.length > 0) {
-      // If no explicit class but text starts with sub-item (e.g. "a.", "b.", "•"), assign level 1
-      if (level === 0 && (/^[a-zA-Z][\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText))) {
+      // Only infer level when element didn't carry an explicit data-level
+      if (!hasExplicitLevel && level === 0 && (/^[a-z][\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText))) {
         level = 1;
       }
       const isCategory = (el.classList && el.classList.contains('is-category')) ||
         /^3\.[12]\./.test(fullText) ||
+        /^[A-Z]\.\s+/.test(fullText) ||
         /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
-        (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
+        (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText) && !/^[a-z]\./.test(fullText));
 
       paragraphs.push({ runs, level, isCategory });
     }
@@ -197,8 +206,9 @@ function renderParagraphsToEditor(paragraphs) {
     }
 
     const levelClass = level > 0 ? ` level-${level}` : '';
+    const extraPadStyle = level >= 3 ? ` style="padding-left: ${level * 18}px;"` : '';
     const isCategoryClass = pData.isCategory ? ' is-category' : '';
-    html += `<div class="p-item${levelClass}${isCategoryClass}">${pHtml || '<br>'}</div>`;
+    html += `<div class="p-item${levelClass}${isCategoryClass}" data-level="${level}"${extraPadStyle}>${pHtml || '<br>'}</div>`;
   }
   resultEditor.innerHTML = html;
 }
@@ -811,7 +821,7 @@ async function extractScopeFromDocx(arrayBuffer) {
       for (const sp of subParts) {
         let c = sp.replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
         c = c.replace(/[;\.]\s*$/, '').trim();
-        if (c && !/^[\-\–\—\s.;:]+$/.test(c) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(c.toLowerCase())) {
+        if (c && !/^[\-\–\—\s.;:]+$/.test(c) && !/^\d{1,3}$/.test(c) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(c.toLowerCase())) {
           t41Items32.push(c);
         }
       }
@@ -875,9 +885,10 @@ async function extractScopeFromPdf(arrayBuffer) {
         const isItalic = fontDesc.includes('italic') || fontDesc.includes('-it') || fontDesc.includes('_it') ||
           fontDesc.includes('oblique') || /italic/i.test(fontDesc);
 
+        const normStr = item.str.replace(/[\uF0B7\uF0A7\uF076\uF0D8]/g, '•');
         rawTokens.push({
-          str: item.str,
-          rawStr: item.str,
+          str: normStr,
+          rawStr: normStr,
           fontName: item.fontName,
           bold: isBold,
           italic: isItalic,
@@ -912,6 +923,26 @@ function parseScopeTokensRich(tokens) {
   }
   if (startIdx === -1) startIdx = 0;
 
+  const leftColX11 = tokens[startIdx] && typeof tokens[startIdx].x === 'number' ? tokens[startIdx].x : null;
+  const isSection12Boundary = (toks, idx) => {
+    const s = (toks[idx].str || '').trim();
+    if (/Fungsi\s*-?\s*fungsi\s+yang\s+tidak\s+di\s*uji/i.test(s)) return true;
+    if (/(?:^|\b)1\.2\.?(?:\b|$)/.test(s)) {
+      const ahead = toks.slice(idx, Math.min(toks.length, idx + 8)).map(x => x.str).join(' ');
+      if (/Fungsi\s*-?\s*fungsi\s+yang\s+tidak\s+di\s*uji/i.test(ahead)) return true;
+      if (/^1\.2\.?$/.test(s) && leftColX11 !== null && typeof toks[idx].x === 'number' && Math.abs(toks[idx].x - leftColX11) <= 20) return true;
+    }
+    return false;
+  };
+  const isIsolatedPageNum = (toks, idx) => {
+    const cur = toks[idx];
+    const s = (cur.str || '').trim();
+    if (!/^\d{1,3}$/.test(s)) return false;
+    const prevSame = idx > 0 && typeof toks[idx - 1].y === 'number' && typeof cur.y === 'number' && Math.abs(toks[idx - 1].y - cur.y) <= 4;
+    const nextSame = idx + 1 < toks.length && typeof toks[idx + 1].y === 'number' && typeof cur.y === 'number' && Math.abs(toks[idx + 1].y - cur.y) <= 4;
+    return !prevSame && !nextSame;
+  };
+
   const selected = [];
   let hasStarted = false;
 
@@ -922,8 +953,8 @@ function parseScopeTokensRich(tokens) {
 
     // Stop Anchor
     if (hasStarted && (
-      /1\.2\.?/i.test(t) ||
-      /Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji/i.test(t) ||
+      isSection12Boundary(tokens, i) ||
+      /^(?:\d+\.?\s+)?(?:Aspek\s+Pendukung|Lingkungan\s+Pengujian|Tugas\s+dan\s+Tanggung\s+Jawab|Hasil\s+Temuan|Jadwal)/i.test(t) ||
       /^[2-9]\.\s+(Aspek|Lingkungan|Tugas|Hasil|Jadwal)/i.test(t)
     )) {
       break;
@@ -941,17 +972,22 @@ function parseScopeTokensRich(tokens) {
         continue;
       }
 
-      if ((/^\d+\./.test(t) && !t.startsWith('1.1') && !t.startsWith('1.2')) ||
-        /^[a-z]\./i.test(t) ||
-        /^[•▪▫◦\*]/.test(t)) {
+      if ((/^\d+[\.\)]/.test(t) && !t.startsWith('1.1') && !t.startsWith('1.2')) ||
+        /^(?:[a-z]|i{1,3}|iv|vi{1,3}|ix|x)[\.\)]/i.test(t) ||
+        /^[•▪▫◦○●➢‣∙·\*]/.test(t) ||
+        /^o(?:\s|$)/.test(t)) {
         hasStarted = true;
       } else if (['Input', 'Input:', 'Proses', 'Proses:', 'Output', 'Output:'].includes(t) || /^(Fungsi\s+)?(Input|Proses|Output)/i.test(t)) {
         hasStarted = true;
       }
     }
 
-    if (/^T\.4\.\d+$/i.test(t)) continue;
-    if (/^\d+$/.test(t) && !/^\d+\./.test(t)) continue;
+    if (/^T\.?\s*4\.\s*\d+$/i.test(t)) continue;
+    if (/^T\.?\s*4\.?$/i.test(t)) {
+      if (i + 1 < tokens.length && /^\d+$/.test(tokens[i + 1].str.trim()) && Math.abs((tokens[i + 1].y || 0) - (tok.y || 0)) <= 4) i++;
+      continue;
+    }
+    if (isIsolatedPageNum(tokens, i)) continue;
 
     if (!hasStarted) continue;
     selected.push(tok);
@@ -982,13 +1018,15 @@ function parseScopeTokensRich(tokens) {
       /^(?:Fungsi\s+)(Input|Proses|Output|General|Fitur):?$/i.test(t) ||
       (/^(Input|Proses|Output|General|Fitur)$/.test(t) && isNewLine) ||
       (t.endsWith(':') && t.split(' ').length <= 2 && !t.startsWith('1.1') && !nonCategoryColons.test(t) && !/^\d+\./.test(t) && !/^[a-zA-Z]\./.test(t) && currentGroup.length === 0);
-    const isTop = /^\d+\./.test(t) && !t.startsWith('1.1') && !t.startsWith('1.2');
+    const isTop = /^\d+(?:\.\d+)*[\.\)]/.test(t) && isNewLine;
     const isUpperCat = /^[A-Z]\./.test(t) && isNewLine;
-    const isSub = /^[a-z]\./.test(t);
-    const isBullet = /^[•▪▫◦]/.test(t) || (/^[\-\*]$/.test(t) && isNewLine);
+    const isSub = /^(?:[a-z]|i{1,3}|iv|v|vi{0,3}|ix|x)[\.\)](?:\s|$)/.test(t);
+    const isBullet = /^[•▪▫◦○●➢‣∙·]/.test(t) || ((/^[\-\*]$/.test(t) || t === 'o' || /^o\s+[a-zA-Z0-9(]/.test(t)) && isNewLine);
+    const prevGroupText = currentGroup.length > 0 ? currentGroup.map(x => x.str).join(' ').trim() : '';
+    const afterCategoryLine = isNewLine && /^[A-Z]\.\s*(?:Fungsi\s+)?(?:Input|Proses|Output|General|Fitur):?$/i.test(prevGroupText) && !/^(Input|Proses|Output|General|Fitur):?$/i.test(t);
 
-    const isLoneMarkerInGroup = currentGroup.length === 1 && /^(?:\d+|[a-zA-Z])[\.\)]$/.test(currentGroup[0].str.trim()) && !isNewLine;
-    if (!isLoneMarkerInGroup && (isCategory || isTop || isUpperCat || isSub || isBullet)) {
+    const isLoneMarkerInGroup = currentGroup.length === 1 && /^(?:\d+(?:\.\d+)*|[a-zA-Z]|i{1,3}|iv|vi{1,3}|ix|x)[\.\)]$/.test(currentGroup[0].str.trim()) && !isNewLine;
+    if (!isLoneMarkerInGroup && (isCategory || isTop || isUpperCat || isSub || isBullet || afterCategoryLine)) {
       if (currentGroup.length > 0) {
         rawGroups.push(currentGroup);
         currentGroup = [];
@@ -1051,15 +1089,55 @@ function parseScopeTokensRich(tokens) {
       // - Berupa list '(1)', '(a)', atau bullet '•', '-'
       // - Berupa poin nomor (misal '1. Unggah...') yang berada di bawah header kategori (seperti 'Fungsi Input', 'Input:')
       const isUpperCategory = /^[A-Z]\.\s*/.test(fullText);
-      const isSubLetter = /^[a-z][\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText);
-      const isBullet = /^[•\-\*]\s+/.test(fullText);
+      const isSubLetter = /^(?:[a-z]|i{1,3}|iv|vi{1,3}|ix|x)[\.\)]\s+/.test(fullText) || /^\([a-zA-Z0-9]+\)\s+/.test(fullText);
+      const isBullet = /^[•▪▫◦○●➢‣∙·\-\*]\s*/.test(fullText) || /^o\s+[a-zA-Z0-9(]/.test(fullText);
       const isCategoryHeader = isUpperCategory || /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) || (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText));
 
       let level = 0;
       if (isSubLetter || isBullet) {
         level = 1;
       }
-      paragraphs.push({ runs: runs, level: level, isCategory: isCategoryHeader });
+      const firstX = group[0] && typeof group[0].x === 'number' ? group[0].x : null;
+      paragraphs.push({ runs: runs, level: level, isCategory: isCategoryHeader, pdfX: firstX });
+    }
+  }
+
+  // Clustering posisi horizontal X agar hierarki dalam PDF (misal WBS 4 level campuran) terdeteksi tepat sesuai indentasi asli
+  const markerXs = paragraphs
+    .filter(p => typeof p.pdfX === 'number' && !isNaN(p.pdfX))
+    .filter(p => {
+      const ft = (p.runs || []).map(r => r.text).join('').trim();
+      return /^(?:[•▪▫◦○●➢‣∙·\*]\s*)?(?:\d+(?:\.\d+)*|[a-zA-Z]|i{1,3}|iv|vi{1,3}|ix|x|\([a-zA-Z0-9]+\))[\.\)]\s*/.test(ft) || /^[•▪▫◦○●➢‣∙·\*]\s*/.test(ft) || /^o\s+[a-zA-Z0-9(]/.test(ft);
+    })
+    .map(p => p.pdfX)
+    .sort((a, b) => a - b);
+
+  const xClusters = [];
+  for (const xv of markerXs) {
+    if (xClusters.length === 0 || (xv - xClusters[xClusters.length - 1]) > 7) {
+      xClusters.push(xv);
+    }
+  }
+
+  if (xClusters.length >= 2 || (xClusters.length === 1 && paragraphs.every(p => !p.isCategory))) {
+    for (const p of paragraphs) {
+      if (typeof p.pdfX !== 'number' || isNaN(p.pdfX)) continue;
+      const ft = (p.runs || []).map(r => r.text).join('').trim();
+      const hasMarker = /^(?:[•▪▫◦\*]\s*)?(?:\d+|[a-zA-Z]|\([a-zA-Z0-9]+\))[\.\)]\s*/.test(ft) || /^[•▪▫◦\*]\s+/.test(ft);
+      if (!hasMarker && p.isCategory && p.pdfX < xClusters[0] - 5) {
+        p.level = -1; // Header tanpa nomor di kiri luar daftar (gaya SIGAP)
+      } else {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let ci = 0; ci < xClusters.length; ci++) {
+          const d = Math.abs(p.pdfX - xClusters[ci]);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = ci;
+          }
+        }
+        p.level = bestIdx;
+      }
     }
   }
 
@@ -1072,8 +1150,7 @@ function parseScopeTokensRich(tokens) {
   // Ekstraksi 1.2: Poin 3.2 Fungsi-fungsi yang tidak diuji dari tokens PDF
   let startIdx12 = -1;
   for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i].str;
-    if (/(^|\b)1\.2\.?/i.test(t) || /Fungsi\s*-\s*fungsi\s+yang\s+tidak\s+di\s*uji/i.test(t)) {
+    if (isSection12Boundary(tokens, i)) {
       startIdx12 = i;
       break;
     }
@@ -1085,7 +1162,7 @@ function parseScopeTokensRich(tokens) {
     for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 25); i++) {
       const t = tokens[i].str.trim();
       if (/^1\.2\.?(?:\s+Fungsi[\s\-]*(?:fungsi(?:\s+yang(?:\s+tidak(?:\s+di\s*uji)?)?)?)?)?$/i.test(t) ||
-        /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|yang\s+tidak(\s+di(\s*uji)?)?|tidak\s+di(\s*uji)?|di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
+        /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|(?:fungsi\s+)?yang\s+tidak(\s+di(\s*uji)?)?|tidak\s+di(\s*uji)?|di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
         continue;
       }
       contentStart12 = i;
@@ -1096,26 +1173,37 @@ function parseScopeTokensRich(tokens) {
       let contentEnd12 = tokens.length;
       for (let j = contentStart12; j < tokens.length; j++) {
         const t = tokens[j].str.trim();
-        if (/^[2-9]\.\s+(Aspek|Lingkungan|Tugas|Jadwal)/i.test(t)) {
+        if (/^(?:\d+\.?\s+)?(?:Aspek\s+Pendukung|Lingkungan\s+Pengujian|Tugas\s+dan\s+Tanggung\s+Jawab|Jadwal)/i.test(t)) {
           contentEnd12 = j;
           break;
         }
-        if (['2', '2.', '3', '3.'].includes(t)) {
-          const ahead = tokens.slice(j, j + 4).map(x => x.str).join(' ').toLowerCase();
-          if (ahead.includes('aspek') || ahead.includes('pendukung')) {
+        if (/^[1-9]\.?$/.test(t) && (j === 0 || typeof tokens[j].y !== 'number' || typeof tokens[j - 1].y !== 'number' || Math.abs(tokens[j].y - tokens[j - 1].y) > 4)) {
+          const nextTokStr = tokens[j + 1] ? tokens[j + 1].str.trim().toLowerCase() : '';
+          if (/^(aspek|lingkungan|tugas|jadwal)/i.test(nextTokStr)) {
             contentEnd12 = j;
             break;
           }
         }
       }
 
+      const leftColX12 = tokens[startIdx12] && typeof tokens[startIdx12].x === 'number' ? tokens[startIdx12].x : null;
+      const rightColX12 = tokens[contentStart12] && typeof tokens[contentStart12].x === 'number' ? tokens[contentStart12].x : null;
+      const col1CutoffX12 = (leftColX12 !== null && rightColX12 !== null && (rightColX12 - leftColX12) > 30)
+        ? (leftColX12 + (rightColX12 - leftColX12) * 0.45)
+        : null;
+
       const raw12 = tokens.slice(contentStart12, contentEnd12);
       const filtered12 = [];
-      let prevTok12 = null;
-      for (const tok of raw12) {
+      for (let ri = 0; ri < raw12.length; ri++) {
+        const tok = raw12[ri];
         const c = tok.str.trim();
-        if (/^T\.4\.\d+$/i.test(c) || /^\d+$/.test(c)) continue;
-        filtered12.push({ str: c, x: tok.x, y: tok.y });
+        if (/^T\.?\s*4\.\s*\d+$/i.test(c) || isIsolatedPageNum(raw12, ri)) continue;
+        if (/^T\.?\s*4\.?$/i.test(c)) {
+          if (ri + 1 < raw12.length && /^\d+$/.test(raw12[ri + 1].str.trim()) && Math.abs((raw12[ri + 1].y || 0) - (tok.y || 0)) <= 4) ri++;
+          continue;
+        }
+        if (col1CutoffX12 !== null && typeof tok.x === 'number' && tok.x < col1CutoffX12) continue;
+        filtered12.push({ str: c, rawStr: tok.rawStr, x: tok.x, y: tok.y, w: tok.w, fontSize: tok.fontSize });
       }
 
       let fullStr12 = '';
@@ -1127,12 +1215,16 @@ function parseScopeTokensRich(tokens) {
           const prev = filtered12[idx12 - 1];
           const isNewLine = Math.abs(curr.y - prev.y) > 4;
           const isHyphenEnd = /[a-zA-Z0-9]-$/.test(prev.str);
+          const hasExplicitSpace = (prev.rawStr && /\s$/.test(prev.rawStr)) || (curr.rawStr && /^\s/.test(curr.rawStr));
+          const isTightGap = !isNewLine && !hasExplicitSpace && typeof prev.w === 'number' && prev.w > 0 && typeof prev.x === 'number' && typeof curr.x === 'number' && (curr.x - (prev.x + prev.w)) < Math.max(1.2, (prev.fontSize || 10) * 0.14);
           if (isHyphenEnd) {
             // Gabung kata ber-strip tanpa spasi (misal: "Fungsi-" + "fungsi" -> "Fungsi-fungsi")
             fullStr12 += curr.str;
           } else if (curr.str === '-' && /[a-zA-Z]$/.test(prev.str) && idx12 + 1 < filtered12.length && /^[a-zA-Z]/.test(filtered12[idx12 + 1].str)) {
             fullStr12 += curr.str;
           } else if (prev.str.endsWith('-') && prev.str.length > 1 && /^[a-zA-Z]/.test(curr.str) && !/\s-$/.test(prev.str)) {
+            fullStr12 += curr.str;
+          } else if (!isNewLine && (/^[.,;:)\]]$/.test(curr.str) || isTightGap || (!hasExplicitSpace && /\d$/.test(prev.str) && /^\d+$/.test(curr.str)))) {
             fullStr12 += curr.str;
           } else if (isNewLine) {
             fullStr12 += '\n' + curr.str;
@@ -1142,16 +1234,26 @@ function parseScopeTokensRich(tokens) {
         }
       }
       fullStr12 = fullStr12.trim().replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
-      fullStr12 = fullStr12.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:(?:yang\s+)?(?:tidak\s+)?di\s*uji)\s*[:\-–—\s]*/i, '').trim();
+      fullStr12 = fullStr12.replace(/\bT\.?\s*4\.\s*\d+\b/gi, '').trim();
+      fullStr12 = fullStr12.replace(/^(?:\d+(?:\.\d+)?\.?\s*)?(?:Fungsi\s*-\s*)?fungsi(?:\s+yang)?(?:\s+tidak)?\s+di\s*uji\s*[:\-–—\s]*/i, '').trim();
+      fullStr12 = fullStr12.replace(/(?:^|\r?\n)\s*(?:\d+(?:\.\d+)?\.?\s*)?(?:Fungsi\s*-\s*)?fungsi\s+yang\s+(?:tidak\s+)?di\s*uji\s*(?=\r?\n|$)/gi, '').trim();
       if (fullStr12 && !/^[\-\–\—\s.;:]+$/.test(fullStr12) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(fullStr12.toLowerCase())) {
-        // Pecah berdasarkan bullet di awal baris atau pola penomoran list (bukan tanda hubung di tengah kalimat)
-        const subParts = fullStr12.split(/(?:(?:^|\r?\n)\s*[•\-\*]\s+|\s+[•\*]\s+|(?:\r?\n|\s+)(?![0-9]+\.[0-9]+)(?:\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+)/).filter(Boolean);
+        const hasNumberedParents12 = /(?:^|\r?\n|\s+)(?:\d+[\.\)]|[a-zA-Z][\.\)])\s+/.test(fullStr12);
+        // Tandai batas awal setiap sub-item agar level 0 (- ) vs level 1 (▪ ) terjaga
+        const marked12 = fullStr12.replace(/(?:^|\r?\n)\s*(?:([•▪▫◦○●➢‣∙·\-\*])|(o)(?=\s+[a-zA-Z0-9(]))\s*|(?:\s+([•▪▫◦○●➢‣∙·\*])\s+)|(?:\r?\n|\s+)(?![0-9]+\.[0-9]+)(\(?\d+[\.\)]|\(?[a-zA-Z][\.\)])\s+/g, (m, b1, b2, b3, num) => {
+          if (b1 || b2 || b3) return '<<<BRK>>><<<SUB>>>';
+          if (num) return '<<<BRK>>><<<NUM>>>';
+          return ' ';
+        });
+        const subParts = marked12.split('<<<BRK>>>').filter(Boolean);
         for (const sp of subParts) {
-          let cleanL = sp.replace(/\s*\r?\n\s*/g, ' ').trim().replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
-          cleanL = cleanL.replace(/^(?:\d+\.\d+\.?\s*)?(?:Fungsi\s*-\s*fungsi\s+)?(?:(?:yang\s+)?(?:tidak\s+)?di\s*uji)\s*[:\-–—\s]*/i, '').trim();
+          const isBulletChunk = sp.startsWith('<<<SUB>>>');
+          let cleanL = sp.replace(/^<<<(?:SUB|NUM)>>>/, '').replace(/\s*\r?\n\s*/g, ' ').trim().replace(/^(?:[•▪▫◦○●➢‣∙·\-\*]\s*|o\s+(?=[a-zA-Z0-9(])|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+          cleanL = cleanL.replace(/\s*\bT\.?\s*4\.\s*\d+\b\s*/gi, ' ').trim();
+          cleanL = cleanL.replace(/^(?:\d+(?:\.\d+)?\.?\s*)?(?:Fungsi\s*-\s*)?fungsi(?:\s+yang)?(?:\s+tidak)?\s+di\s*uji\s*[:\-–—\s]*/i, '').trim();
           cleanL = cleanL.replace(/[;\.]\s*$/, '').trim();
-          if (cleanL && !/^[\-\–\—\s.;:]+$/.test(cleanL) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(cleanL.toLowerCase())) {
-            t41Items32.push(cleanL);
+          if (cleanL && !/^[\-\–\—\s.;:]+$/.test(cleanL) && !/^\d{1,3}$/.test(cleanL) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(cleanL.toLowerCase())) {
+            t41Items32.push({ text: cleanL, level: (hasNumberedParents12 && isBulletChunk) ? 1 : 0 });
           }
         }
       }
@@ -1159,16 +1261,19 @@ function parseScopeTokensRich(tokens) {
   }
 
   const DEFAULT_T42_ITEMS = [
-    "Fungsi existing yang tidak terdampak tidak diuji",
-    "Validitas data akan diuji pada User Acceptance Test (UAT)"
+    { text: "Fungsi existing yang tidak terdampak tidak diuji", level: 0 },
+    { text: "Validitas data akan diuji pada User Acceptance Test (UAT)", level: 0 }
   ];
 
-  const merged32Strings = [...t41Items32, ...DEFAULT_T42_ITEMS];
-  const paragraphs32 = merged32Strings.map(text => {
-    const cleanT = text.replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+  const merged32Items = [...t41Items32, ...DEFAULT_T42_ITEMS];
+  const paragraphs32 = merged32Items.map(item => {
+    const rawStr = typeof item === 'string' ? item : item.text;
+    const lvl32 = typeof item === 'string' ? 0 : (item.level || 0);
+    const cleanT = rawStr.replace(/^(?:[•▪▫◦○●➢‣∙·\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
+    const prefix32 = lvl32 === 1 ? '▪ ' : '- ';
     return {
-      runs: [{ text: '- ' + cleanT, bold: false, italic: false }],
-      level: 0,
+      runs: [{ text: prefix32 + cleanT, bold: false, italic: false }],
+      level: lvl32,
       isCategory: false,
       isSection32: true
     };
@@ -1185,68 +1290,60 @@ function parseScopeTokensRich(tokens) {
  * Menerapkan standarisasi tanda baca akhir poin (; dan .) sesuai kaidah laporan T.4.2
  */
 function applyStandardizedPunctuation(paragraphs) {
-  // Identifikasi kelompok level-0 (poin utama) dan kelompok level>=1 (anak/sub-poin a, b, c...)
+  // Algoritma stack multi-level: mendukung kedalaman hierarki bebas (0, 1, 2, 3, dst.)
   const isHeaderItem = (p) => {
     const fullText = (p.runs || []).map(r => r.text).join('').trim();
     return Boolean(
       p.isCategory ||
       /^(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
       /^\d+\.\s+(Fungsi\s+)(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
-      (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText))
+      (fullText.endsWith(':') && fullText.split(' ').length <= 3 && !/^\d+\./.test(fullText) && !/^[a-z]\./.test(fullText))
     );
   };
 
-  const isChildItem = (p) => {
-    const fullText = (p.runs || []).map(r => r.text).join('').trim();
-    return Boolean(
-      (p.level || 0) >= 1 ||
-      /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText) ||
-      /^(?:[•\-\*]\s*)?\([a-zA-Z0-9]+\)\s+/.test(fullText)
-    );
-  };
-
-  const topGroups = [];
-  const childGroups = [];
-  let currentTopGroup = [];
-  let currentChildGroup = [];
+  const stack = [];
+  const finishedGroups = [];
 
   for (let i = 0; i < paragraphs.length; i++) {
     const p = paragraphs[i];
+    const lvl = p.level || 0;
+
     if (isHeaderItem(p)) {
-      if (currentTopGroup.length > 0) {
-        topGroups.push(currentTopGroup);
-        currentTopGroup = [];
-      }
-      if (currentChildGroup.length > 0) {
-        childGroups.push(currentChildGroup);
-        currentChildGroup = [];
+      while (stack.length > 0 && stack[stack.length - 1].level >= lvl) {
+        finishedGroups.push({ items: stack.pop().items, continuesParent: false });
       }
       continue;
     }
 
-    if (isChildItem(p)) {
-      currentChildGroup.push(p);
-    } else {
-      if (currentChildGroup.length > 0) {
-        childGroups.push(currentChildGroup);
-        currentChildGroup = [];
-      }
-      const nextP = i + 1 < paragraphs.length ? paragraphs[i + 1] : null;
-      const hasChildren = Boolean(nextP && !isHeaderItem(nextP) && isChildItem(nextP));
-      currentTopGroup.push({ p, hasChildren });
+    while (stack.length > 0 && stack[stack.length - 1].level > lvl) {
+      const popped = stack.pop().items;
+      const continuesParent = stack.length > 0 && popped.some(it => it.p.isSection32);
+      finishedGroups.push({ items: popped, continuesParent });
     }
-  }
-  if (currentTopGroup.length > 0) topGroups.push(currentTopGroup);
-  if (currentChildGroup.length > 0) childGroups.push(currentChildGroup);
+    if (stack.length === 0 || stack[stack.length - 1].level < lvl) {
+      stack.push({ level: lvl, items: [] });
+    }
 
-  // Terapkan tanda baca pada kelompok poin utama (level 0)
-  for (const group of topGroups) {
+    const nextP = i + 1 < paragraphs.length ? paragraphs[i + 1] : null;
+    const hasChildren = Boolean(nextP && !isHeaderItem(nextP) && (nextP.level || 0) > lvl);
+    stack[stack.length - 1].items.push({ p, hasChildren });
+  }
+
+  while (stack.length > 0) {
+    finishedGroups.push({ items: stack.pop().items, continuesParent: false });
+  }
+
+  for (const fg of finishedGroups) {
+    const group = fg.items;
     const len = group.length;
     for (let idx = 0; idx < len; idx++) {
       const { p, hasChildren } = group[idx];
       if (hasChildren) {
-        // Poin utama yang memiliki anak (a, b, c...) diakhiri titik dua ':'
+        // Setiap poin induk yang memiliki sub-poin di bawahnya diakhiri titik dua ':'
         formatParagraphEnding(p, ':');
+      } else if (fg.continuesParent) {
+        // Sub-bullet (▪) di dalam 3.2 tetap diakhiri ';' karena daftar induk '-' masih berlanjut
+        formatParagraphEnding(p, ';');
       } else if (len === 1) {
         formatParagraphEnding(p, '.');
       } else if (idx < len - 2) {
@@ -1255,23 +1352,6 @@ function applyStandardizedPunctuation(paragraphs) {
         formatParagraphEnding(p, '; dan');
       } else {
         formatParagraphEnding(p, '.');
-      }
-    }
-  }
-
-  // Terapkan tanda baca pada setiap kelompok anak/sub-poin (a, b, c...)
-  for (const group of childGroups) {
-    const len = group.length;
-    for (let idx = 0; idx < len; idx++) {
-      const item = group[idx];
-      if (len === 1) {
-        formatParagraphEnding(item, '.');
-      } else if (idx < len - 2) {
-        formatParagraphEnding(item, ';');
-      } else if (idx === len - 2) {
-        formatParagraphEnding(item, '; dan');
-      } else {
-        formatParagraphEnding(item, '.');
       }
     }
   }
@@ -1607,7 +1687,7 @@ function stripLeadingPrefixFromRuns(runs) {
   const cloned = runs.map(r => ({ ...r }));
   const fullText = cloned.map(r => r.text).join('');
 
-  const prefixRegex = /^(\s*(?:[•\-\*]\s*)?(?:\d+|[a-zA-Z]|\([a-zA-Z0-9]+\))[\.\)]\s*|\s*[•\-\*]\s+)/;
+  const prefixRegex = /^(\s*(?:[•▪▫◦○●➢‣∙·\-\*]\s*)?(?:\d+(?:\.\d+)*|[a-zA-Z]|i{1,3}|iv|vi{1,3}|ix|x|\([a-zA-Z0-9]+\))[\.\)]\s*|\s*[•▪▫◦○●➢‣∙·]\s*|\s*[\-\*]\s+|\s*o\s+(?=[a-zA-Z0-9(]))/;
   const m = fullText.match(prefixRegex);
   if (!m) {
     return { runs: cloned, prefix: '' };
@@ -1657,34 +1737,6 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
   const baseFont = "font-family: 'Bookman Old Style', serif; font-size: 10.0pt; line-height: 1.15; text-align: justify; mso-ascii-font-family: 'Bookman Old Style'; mso-hansi-font-family: 'Bookman Old Style'; mso-bidi-font-family: 'Bookman Old Style';";
   let html = `<div style="${baseFont}">\n`;
 
-  let inOl = false;
-  let inSubOl = false;
-  let inBulletUl = false;
-
-  function closeBulletUl() {
-    if (inBulletUl) {
-      html += '    </ul>\n';
-      inBulletUl = false;
-    }
-  }
-
-  function closeSubOl() {
-    closeBulletUl();
-    if (inSubOl) {
-      html += '    </ol>\n  </li>\n';
-      inSubOl = false;
-    }
-  }
-
-  function closeOl() {
-    closeSubOl();
-    if (inOl) {
-      html += '</ol>\n';
-      inOl = false;
-    }
-  }
-
-  let inCategoryGroup = false;
   let isUnderSection32 = (currentActiveTab === '32');
 
   for (let i = 0; i < paragraphs.length; i++) {
@@ -1697,8 +1749,6 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
 
     // 1. Judul Bagian Utama (misal: "3.1. Fungsi-fungsi yang diuji" atau "3.2. ...")
     if (p.isCategory && /^3\.[12]\./.test(cleanText)) {
-      closeOl();
-      inCategoryGroup = false;
       if (/^3\.2\./.test(cleanText)) {
         isUnderSection32 = true;
       } else if (/^3\.1\./.test(cleanText)) {
@@ -1708,106 +1758,37 @@ function convertParagraphsToNativeWordHtml(paragraphs) {
       continue;
     }
 
-    // 2. Deteksi Header Kategori (misal: "Fungsi Input", "Fungsi Proses", "Input:", dst.)
+    // 2. Deteksi Poin 3.2: di Tab 3.2, di bawah subbab 3.2, atau ditandai isSection32
     const isCategoryHeader = p.isCategory ||
       /^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
-      (cleanText.endsWith(':') && cleanText.split(' ').length <= 3 && !/^\d+\./.test(cleanText));
-
-    // 3. Deteksi Poin 3.2: di Tab 3.2, di bawah subbab 3.2, atau ditandai isSection32 (bukan bullet • milik 3.1)
+      (cleanText.endsWith(':') && cleanText.split(' ').length <= 3 && !/^\d+\./.test(cleanText) && !/^[a-z]\./.test(cleanText));
     const isSection32Item = (isUnderSection32 || p.isSection32) && !isCategoryHeader;
-    const isBullet31 = !isSection32Item && /^[•▪▫◦\*]\s+/.test(fullText);
-
-    const hasExplicitNumber = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(fullText);
-    const hasExplicitLetter = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
-
-    if (isCategoryHeader) {
-      const nextP = paragraphs[i + 1];
-      const nextFullText = nextP ? (nextP.runs || []).map(r => r.text).join('').trim() : '';
-      const nextIsNumbered = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(nextFullText);
-      const nextIsBullet31 = /^[•▪▫◦\*]\s+/.test(nextFullText);
-      if (!hasExplicitNumber && (nextIsNumbered || nextIsBullet31)) {
-        // Header tanpa nomor (misal "Input:", "Proses:", "Output:"): tetap di luar poin bernomor
-        if (nextIsNumbered) closeOl();
-        else closeBulletUl();
-        inCategoryGroup = false;
-        const marginLeftCss = nextIsBullet31 ? ' margin-left: 18pt;' : '';
-        html += `<p style="${baseFont} margin: 0;${marginLeftCss}">${renderRunsToHtml(rawRuns)}</p>\n`;
-        continue;
-      }
-
-      closeSubOl();
-      if (!inOl) {
-        html += `<ol style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
-        inOl = true;
-      }
-      const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `  <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}\n`;
-      html += `    <ol type="a" style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
-      inSubOl = true;
-      inCategoryGroup = true;
-      continue;
-    }
 
     if (isSection32Item) {
-      closeOl();
-      inCategoryGroup = false;
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `<p style="${baseFont} margin: 0; margin-left: 18pt; text-indent: -18pt;">- &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
+      const lvl32 = (typeof p.level === 'number' && p.level > 0) ? 1 : 0;
+      const bullet32 = lvl32 === 1 ? '&#9642;' : '-';
+      const marginPt32 = lvl32 === 1 ? 36 : 18;
+      html += `<p style="${baseFont} margin: 0; margin-left: ${marginPt32}pt; text-indent: -18pt;">${bullet32} &nbsp; ${renderRunsToHtml(stripped.runs)}</p>\n`;
       continue;
     }
 
-    if (isBullet31) {
-      // Sub-poin bullet (•) di 3.1 tetap menjadi Native Word Bullet Auto-List
-      closeSubOl();
-      if (!inBulletUl) {
-        html += `    <ul style="${baseFont} margin: 0; padding-left: 36pt; list-style-type: disc;">\n`;
-        inBulletUl = true;
-      }
-      const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `      <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}</li>\n`;
-      continue;
-    }
+    // 3. Poin 3.1: Pertahankan prefix asli T.4.1 (1., a., •, A., dst.) + tab + hanging indent sesuai kedalaman level
+    const stripped = stripLeadingPrefixFromRuns(rawRuns);
+    const cleanPrefix = (stripped.prefix || '').trim();
+    const lvl = typeof p.level === 'number' ? p.level : 0;
 
-    if (inCategoryGroup || hasExplicitLetter || (p.level >= 1 && !hasExplicitNumber)) {
-      // Sub-poin lettered di bawah kategori atau tingkat 1 (a., b., c.)
-      if (!inOl) {
-        html += `<ol style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
-        inOl = true;
-      }
-      if (!inSubOl) {
-        html += `    <ol type="a" style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
-        inSubOl = true;
-      }
-      const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      html += `      <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}</li>\n`;
-    } else if (hasExplicitNumber || p.level === 0) {
-      // Poin utama nomor (1., 2., 3.)
-      closeSubOl();
-      inCategoryGroup = false;
-      if (!inOl) {
-        html += `<ol style="${baseFont} margin: 0; padding-left: 18pt;">\n`;
-        inOl = true;
-      }
-      const stripped = stripLeadingPrefixFromRuns(rawRuns);
-      const nextP = paragraphs[i + 1];
-      const nextFullText = nextP ? (nextP.runs || []).map(r => r.text).join('').trim() : '';
-      const nextHasLetter = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(nextFullText);
-      const nextHasNumber = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(nextFullText);
-      const nextIsSub = nextP && (nextHasLetter || (nextP.level >= 1 && !nextHasNumber && !nextP.isCategory));
-
-      if (nextIsSub) {
-        html += `  <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}\n`;
-      } else {
-        html += `  <li style="${baseFont} margin-bottom: 0;">${renderRunsToHtml(stripped.runs)}</li>\n`;
-      }
+    if (!cleanPrefix || lvl < 0) {
+      const leftPt = Math.max(0, lvl) * 18;
+      html += `<p style="${baseFont} margin: 0; margin-left: ${leftPt}pt;">${renderRunsToHtml(rawRuns)}</p>\n`;
     } else {
-      closeOl();
-      inCategoryGroup = false;
-      html += `<p style="${baseFont} margin: 0;">${renderRunsToHtml(rawRuns)}</p>\n`;
+      const leftPt = (lvl + 1) * 18;
+      const prefixBold = Boolean(rawRuns[0] && rawRuns[0].bold);
+      const prefixHtml = renderRunsToHtml([{ text: cleanPrefix, bold: prefixBold, italic: false }]);
+      html += `<p style="${baseFont} margin: 0; margin-left: ${leftPt}pt; text-indent: -18pt;">${prefixHtml}<span style="mso-tab-count:1;">&nbsp;&nbsp; </span>${renderRunsToHtml(stripped.runs)}</p>\n`;
     }
   }
 
-  closeOl();
   html += '</div>';
   return html;
 }
@@ -2055,7 +2036,7 @@ fileDocxInput.addEventListener('change', (e) => {
   showToast("Template T.4.2 siap untuk diinjeksi! 📄");
 });
 
-// Helper for cell paragraph injection with Word Native Auto-List numPr
+// Helper for cell paragraph injection (Poin 3.1: Exact Prefix + Tab + Hanging Indent | Poin 3.2: Bullet Dash Auto-List)
 function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isSection32 = false) {
   const tcPr = targetCell.getElementsByTagNameNS(W_NS, "tcPr")[0];
   while (targetCell.firstChild) {
@@ -2064,25 +2045,6 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
   if (tcPr) {
     targetCell.appendChild(tcPr);
   }
-
-  // Cek apakah dokumen memiliki kategori huruf besar (A., B., C. -> 1., 2., 3. -> a., b.) atau kategori biasa
-  const hasUpperCategories = !isSection32 && paragraphs.some(p => {
-    const t = ((p.runs || p) || []).map(r => r.text).join('').trim();
-    return /^[A-Z]\.\s+/.test(t);
-  });
-
-  const hasCategories = paragraphs.some(p => {
-    const t = ((p.runs || p) || []).map(r => r.text).join('').trim();
-    const clean = t.replace(/^[•\-\*]\s+/, '').trim();
-    return p.isCategory ||
-      /^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(t) ||
-      (clean.endsWith(':') && clean.split(' ').length <= 3 && !/^\d+\./.test(clean));
-  });
-
-  let inCategoryGroup = false;
-  const restartPool = [String(numId), "997", "996", "995", "994", "993", "992", "991", "990"];
-  let catGroupIndex = 0;
-  let currentNumId = String(numId);
 
   for (let i = 0; i < paragraphs.length; i++) {
     const pItem = paragraphs[i];
@@ -2094,93 +2056,47 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
 
     // Abaikan judul subbab jika ada (misal: "3.1. Fungsi-fungsi yang diuji")
     if (pItem.isCategory && /^3\.[12]\./.test(cleanText)) {
-      inCategoryGroup = false;
       continue;
     }
 
-    let useNumbering = true;
-    let paraNumId = currentNumId;
+    let useNumbering = false;
+    let paraNumId = String(numId);
     let targetLevel = 0;
     let leftTwips = "360";
     let hangingTwips = "360";
-    const isBulletItem = !isSection32 && /^[•▪▫◦\*]\s+/.test(fullText);
+    let tabStopPos = null;
+    let runsToRender = [];
 
     if (isSection32) {
-      // Poin 3.2: Native Word Auto-List Bullet Dash (-)
-      targetLevel = 0;
-      leftTwips = "360";
+      // Poin 3.2: Native Word Auto-List Bullet Dash (-) level 0 & Square (▪) level 1
+      useNumbering = true;
+      const lvl32 = (typeof pItem.level === 'number' && pItem.level > 0) ? 1 : 0;
+      targetLevel = lvl32;
+      leftTwips = lvl32 === 1 ? "720" : "360";
       hangingTwips = "360";
-    } else if (isBulletItem) {
-      // Sub-poin bullet (•) di 3.1 tetap menjadi Native Word Bullet Auto-List (numId 989)
-      paraNumId = "989";
-      targetLevel = 0;
-      leftTwips = "720";
-      hangingTwips = "360";
-    } else if (hasUpperCategories) {
-      // Pola 3 tingkat: A., B., C. (ilvl 0) -> 1., 2., 3. (ilvl 1) -> a., b., c. (ilvl 2)
-      paraNumId = "988";
-      if (/^[A-Z]\.\s+/.test(fullText)) {
-        targetLevel = 0;
-        leftTwips = "360";
-        hangingTwips = "360";
-      } else if (/^\d+[\.\)]\s*/.test(fullText)) {
-        targetLevel = 1;
-        leftTwips = "720";
-        hangingTwips = "360";
-      } else {
-        targetLevel = 2;
-        leftTwips = "1080";
-        hangingTwips = "360";
-      }
-    } else if (hasCategories) {
-      const isCategoryHeader = pItem.isCategory ||
-        /^(?:[•\-\*]\s*)?(?:\d+\.\s*)?(Fungsi\s+)?(Input|Proses|Output|General|Fitur):?$/i.test(fullText) ||
-        (cleanText.endsWith(':') && cleanText.split(' ').length <= 3 && !/^\d+\./.test(cleanText));
-
-      const hasExplicitNumber = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(fullText);
-      const hasExplicitLetter = /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
-      const nextP = paragraphs[i + 1];
-      const nextText = nextP ? ((nextP.runs || nextP) || []).map(r => r.text).join('').trim() : '';
-      const nextIsNumbered = /^(?:[•\-\*]\s*)?\d+[\.\)]\s+/.test(nextText);
-      const nextIsSubBullet = Boolean(nextP && ((nextP.level || 0) >= 1 || /^[•\-\*]\s+/.test(nextText) || /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(nextText)));
-
-      if (isCategoryHeader && !hasExplicitNumber && (nextIsNumbered || nextIsSubBullet)) {
-        // Header tanpa nomor (misal "Input:", "Proses:", "Output:"): di luar poin bernomor
-        useNumbering = false;
-        leftTwips = nextIsSubBullet ? "360" : "0";
-        hangingTwips = "0";
-        if (nextIsNumbered) {
-          // Hanya reset numId ke 1. jika item di bawahnya adalah list bernomor (gaya SIGAP)
-          currentNumId = restartPool[Math.min(catGroupIndex, restartPool.length - 1)];
-          catGroupIndex++;
-        }
-        inCategoryGroup = nextIsSubBullet;
-      } else if (isCategoryHeader || hasExplicitNumber) {
-        targetLevel = 0;
-        leftTwips = "360";
-        hangingTwips = "360";
-        inCategoryGroup = true;
-      } else if (inCategoryGroup || hasExplicitLetter || pItem.level >= 1) {
-        targetLevel = 1;
-        leftTwips = "720";
-        hangingTwips = "360";
-      } else {
-        targetLevel = 0;
-        leftTwips = "360";
-        hangingTwips = "360";
-        inCategoryGroup = false;
-      }
+      runsToRender = stripLeadingPrefixFromRuns(rawRuns).runs;
     } else {
-      // Flat list (tanpa kategori)
-      const isSub = pItem.level >= 1 || /^(?:[•\-\*]\s*)?[a-zA-Z][\.\)]\s+/.test(fullText);
-      targetLevel = isSub ? 1 : 0;
-      leftTwips = isSub ? "720" : "360";
-      hangingTwips = "360";
-    }
+      // Poin 3.1: Pertahankan penomoran/huruf/bullet asli T.4.1 dengan Tab & Hanging Indent sesuai kedalaman level
+      const stripped = stripLeadingPrefixFromRuns(rawRuns);
+      const cleanPrefix = (stripped.prefix || '').trim();
+      const lvl = typeof pItem.level === 'number' ? pItem.level : 0;
 
-    // Strip prefix teks manual agar tidak double numbering dengan Auto-List Word
-    const stripped = useNumbering ? stripLeadingPrefixFromRuns(rawRuns) : { runs: rawRuns };
-    const runsToRender = stripped.runs;
+      if (!cleanPrefix || lvl < 0) {
+        // Header tanpa nomor (misal: "Input:", "Proses:", "Output:")
+        leftTwips = String(Math.max(0, lvl) * 360);
+        hangingTwips = "0";
+        runsToRender = rawRuns;
+      } else {
+        leftTwips = String((lvl + 1) * 360);
+        hangingTwips = "360";
+        tabStopPos = leftTwips;
+        const prefixBold = Boolean(rawRuns[0] && rawRuns[0].bold);
+        runsToRender = [
+          { text: cleanPrefix, bold: prefixBold, italic: false, addTab: true },
+          ...stripped.runs
+        ];
+      }
+    }
 
     const p = xmlDoc.createElementNS(W_NS, "w:p");
     const pPr = xmlDoc.createElementNS(W_NS, "w:pPr");
@@ -2189,7 +2105,7 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
     pPr.appendChild(pStyle);
 
     if (useNumbering) {
-      // Native Word Auto-List numPr
+      // Native Word Auto-List numPr (untuk 3.2)
       const numPr = xmlDoc.createElementNS(W_NS, "w:numPr");
       const ilvl = xmlDoc.createElementNS(W_NS, "w:ilvl");
       ilvl.setAttributeNS(W_NS, "w:val", String(targetLevel));
@@ -2200,12 +2116,14 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
       pPr.appendChild(numPr);
     }
 
-    const ind = xmlDoc.createElementNS(W_NS, "w:ind");
-    ind.setAttributeNS(W_NS, "w:left", leftTwips);
-    if (hangingTwips !== "0") {
-      ind.setAttributeNS(W_NS, "w:hanging", hangingTwips);
+    if (tabStopPos) {
+      const tabs = xmlDoc.createElementNS(W_NS, "w:tabs");
+      const tab = xmlDoc.createElementNS(W_NS, "w:tab");
+      tab.setAttributeNS(W_NS, "w:val", "left");
+      tab.setAttributeNS(W_NS, "w:pos", tabStopPos);
+      tabs.appendChild(tab);
+      pPr.appendChild(tabs);
     }
-    pPr.appendChild(ind);
 
     // Spacing: Line spacing 1.15 lines (276 twips, auto line rule, before 0, after 0)
     const spacing = xmlDoc.createElementNS(W_NS, "w:spacing");
@@ -2214,6 +2132,13 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
     spacing.setAttributeNS(W_NS, "w:before", "0");
     spacing.setAttributeNS(W_NS, "w:after", "0");
     pPr.appendChild(spacing);
+
+    const ind = xmlDoc.createElementNS(W_NS, "w:ind");
+    ind.setAttributeNS(W_NS, "w:left", leftTwips);
+    if (hangingTwips !== "0") {
+      ind.setAttributeNS(W_NS, "w:hanging", hangingTwips);
+    }
+    pPr.appendChild(ind);
 
     // Alignment: Justify (rata kiri-kanan) untuk 3.1 dan 3.2
     const jc = xmlDoc.createElementNS(W_NS, "w:jc");
@@ -2270,6 +2195,10 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
         t.setAttribute("xml:space", "preserve");
       }
       r.appendChild(t);
+      if (runData.addTab) {
+        const tabEl = xmlDoc.createElementNS(W_NS, "w:tab");
+        r.appendChild(tabEl);
+      }
       p.appendChild(r);
     }
 
@@ -2401,8 +2330,8 @@ async function generateInjectedDocx() {
       if (!outlineAbsId && lvl0Fmt === "decimal" && lvl0Txt === "%1." && lvl1Fmt === "lowerLetter" && lvl1Txt === "%2.") {
         outlineAbsId = absId;
       }
-      // Prioritaskan abstractNum bullet dash resmi (level 0 bullet -)
-      if (!dashAbsId && lvl0Fmt === "bullet" && lvl0Txt === "-") {
+      // Prioritaskan abstractNum bullet dash resmi (level 0 bullet - dan level 1 bullet ▪)
+      if (!dashAbsId && lvl0Fmt === "bullet" && lvl0Txt === "-" && lvl1Fmt === "bullet" && lvl1Txt === "▪") {
         dashAbsId = absId;
       }
     }
@@ -2414,7 +2343,7 @@ async function generateInjectedDocx() {
     }
     if (!dashAbsId) {
       dashAbsId = "9998";
-      extraAbstracts += `<w:abstractNum w:abstractNumId="9998"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
+      extraAbstracts += `<w:abstractNum w:abstractNumId="9998"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl><w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="▪"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
     }
 
     // Bersihkan entri num 988, 989, 990-999 lama jika ada
