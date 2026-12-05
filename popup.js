@@ -22,8 +22,15 @@ const btnDownloadTxt = document.getElementById('btn-download-txt');
 const btnPrintPdf = document.getElementById('btn-print-pdf');
 const fileDocxInput = document.getElementById('file-docx');
 const docxFilenameLabel = document.getElementById('docx-filename');
+const btnInjectDocxAutolist = document.getElementById('btn-inject-docx-autolist');
 const btnInjectDocx = document.getElementById('btn-inject-docx');
 const toast = document.getElementById('toast');
+
+function setDocxButtonsDisabled(disabled) {
+  [btnInjectDocxAutolist, btnInjectDocx].forEach((btn) => {
+    if (btn) btn.disabled = disabled;
+  });
+}
 const tab31 = document.getElementById('tab-31');
 const tab32 = document.getElementById('tab-32');
 const tabAll = document.getElementById('tab-all');
@@ -329,7 +336,7 @@ async function restoreSession() {
       btnDownloadTxt.disabled = false;
       if (btnPrintPdf) btnPrintPdf.disabled = false;
       if (currentDocxFile) {
-        btnInjectDocx.disabled = false;
+        setDocxButtonsDisabled(false);
       }
     }
   } catch (e) {
@@ -415,7 +422,7 @@ filePdfInput.addEventListener('change', async (e) => {
     btnDownloadTxt.disabled = plainText.trim().length === 0;
     if (btnPrintPdf) btnPrintPdf.disabled = plainText.trim().length === 0;
     if (currentDocxFile) {
-      btnInjectDocx.disabled = plainText.trim().length === 0;
+      setDocxButtonsDisabled(plainText.trim().length === 0);
     }
 
     await saveSession();
@@ -437,7 +444,7 @@ resultEditor.addEventListener('input', () => {
   btnDownloadTxt.disabled = text.length === 0;
   if (btnPrintPdf) btnPrintPdf.disabled = text.length === 0;
   if (currentDocxFile) {
-    btnInjectDocx.disabled = text.length === 0;
+    setDocxButtonsDisabled(text.length === 0);
   }
   saveSession();
 });
@@ -460,7 +467,7 @@ if (btnClear) {
     btnCopy.disabled = true;
     btnDownloadTxt.disabled = true;
     if (btnPrintPdf) btnPrintPdf.disabled = true;
-    btnInjectDocx.disabled = true;
+    setDocxButtonsDisabled(true);
 
     await storage.remove(['savedScope31', 'savedScope32', 'savedActiveTab', 'savedResultHtml', 'savedResultText', 'savedPdfName', 'savedFileType', 'savedItemCount']);
     showToast("Sesi berhasil dibersihkan! 🔄");
@@ -2031,13 +2038,198 @@ fileDocxInput.addEventListener('change', (e) => {
 
   const text = getEditorPlainText().trim();
   if (text.length > 0 && !text.startsWith("Sedang membaca")) {
-    btnInjectDocx.disabled = false;
+    setDocxButtonsDisabled(false);
   }
   showToast("Template T.4.2 siap untuk diinjeksi! 📄");
 });
 
-// Helper for cell paragraph injection (Poin 3.1: Exact Prefix + Tab + Hanging Indent | Poin 3.2: Bullet Dash Auto-List)
-function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isSection32 = false) {
+function romanToIntSimple(str) {
+  const map = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+  let total = 0;
+  const s = (str || '').toLowerCase();
+  for (let i = 0; i < s.length; i++) {
+    const cur = map[s[i]] || 0;
+    const nxt = map[s[i + 1]] || 0;
+    total += cur < nxt ? -cur : cur;
+  }
+  return total || 1;
+}
+
+function classifyPrefixForAutoList(cleanPrefix, level, nextSameLevelPrefix = '') {
+  if (!cleanPrefix || level < 0) return null;
+  if (/^\d+\.\d+/.test(cleanPrefix)) return null;
+
+  let m;
+  if ((m = cleanPrefix.match(/^(\d+)\.$/))) {
+    return { key: 'dec_dot', numFmt: 'decimal', lvlTextTpl: '%L.', start: parseInt(m[1], 10) || 1 };
+  }
+  if ((m = cleanPrefix.match(/^(\d+)\)$/))) {
+    return { key: 'dec_paren', numFmt: 'decimal', lvlTextTpl: '%L)', start: parseInt(m[1], 10) || 1 };
+  }
+  if ((m = cleanPrefix.match(/^\((\d+)\)$/))) {
+    return { key: 'dec_wrap', numFmt: 'decimal', lvlTextTpl: '(%L)', start: parseInt(m[1], 10) || 1 };
+  }
+  if ((m = cleanPrefix.match(/^([A-Z])\.$/))) {
+    return { key: 'upper_dot', numFmt: 'upperLetter', lvlTextTpl: '%L.', start: m[1].charCodeAt(0) - 64 };
+  }
+  if ((m = cleanPrefix.match(/^([A-Z])\)$/))) {
+    return { key: 'upper_paren', numFmt: 'upperLetter', lvlTextTpl: '%L)', start: m[1].charCodeAt(0) - 64 };
+  }
+  if ((m = cleanPrefix.match(/^(ii|iii|iv|vi{1,3}|ix|xi{1,3}|[ivxlcdm]{2,})\.$/i))) {
+    return { key: 'lroman_dot', numFmt: 'lowerRoman', lvlTextTpl: '%L.', start: romanToIntSimple(m[1]) };
+  }
+  if ((m = cleanPrefix.match(/^([a-z])\.$/))) {
+    if (m[1] === 'i' && /^ii[\.\)]$/i.test((nextSameLevelPrefix || '').trim())) {
+      return { key: 'lroman_dot', numFmt: 'lowerRoman', lvlTextTpl: '%L.', start: 1 };
+    }
+    return { key: 'lower_dot', numFmt: 'lowerLetter', lvlTextTpl: '%L.', start: m[1].charCodeAt(0) - 96 };
+  }
+  if ((m = cleanPrefix.match(/^([a-z])\)$/))) {
+    return { key: 'lower_paren', numFmt: 'lowerLetter', lvlTextTpl: '%L)', start: m[1].charCodeAt(0) - 96 };
+  }
+  if ((m = cleanPrefix.match(/^\(([a-z])\)$/))) {
+    return { key: 'lower_wrap', numFmt: 'lowerLetter', lvlTextTpl: '(%L)', start: m[1].charCodeAt(0) - 96 };
+  }
+  if (/^[•▪▫◦○●➢‣∙·\-\*o]$/.test(cleanPrefix)) {
+    const bulletChar = cleanPrefix === '*' ? '•' : cleanPrefix;
+    return { key: `bullet_${bulletChar}`, numFmt: 'bullet', lvlTextTpl: bulletChar, start: 1, isBullet: true };
+  }
+  return null;
+}
+
+function buildAutoListPlanForScope(paragraphs) {
+  const abstracts = [];
+  const nums = [];
+  const itemAssignments = new Map();
+  let nextAbsId = 9100;
+  let nextNumId = 910;
+
+  let activeAbs = null;
+  let activeNum = null;
+  let levelCounters = {};
+
+  // Precompute stripped prefix + level for lookahead (needed to disambiguate "i." vs "ii.")
+  const metaList = paragraphs.map((pItem) => {
+    const rawRuns = pItem.runs || pItem;
+    const fullText = (rawRuns || []).map(r => r.text).join('').trim();
+    const cleanText = fullText.replace(/^[•\-\*]\s+/, '').trim();
+    const isSkip = Boolean(pItem.isCategory && /^3\.[12]\./.test(cleanText)) || !fullText;
+    const stripped = isSkip ? { runs: [], prefix: '' } : stripLeadingPrefixFromRuns(rawRuns);
+    const cleanPrefix = (stripped.prefix || '').trim();
+    const rawLvl = typeof pItem.level === 'number' ? pItem.level : 0;
+    return { isSkip, stripped, cleanPrefix, rawLvl };
+  });
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const meta = metaList[i];
+    if (meta.isSkip) continue;
+
+    let nextSamePrefix = '';
+    for (let j = i + 1; j < metaList.length; j++) {
+      if (!metaList[j].isSkip && metaList[j].rawLvl === meta.rawLvl) {
+        nextSamePrefix = metaList[j].cleanPrefix;
+        break;
+      }
+    }
+
+    const fmt = classifyPrefixForAutoList(meta.cleanPrefix, meta.rawLvl, nextSamePrefix);
+    if (!fmt) {
+      if (!meta.cleanPrefix || meta.rawLvl < 0) {
+        activeAbs = null;
+        activeNum = null;
+        levelCounters = {};
+      }
+      continue;
+    }
+
+    const ilvl = Math.max(0, Math.min(8, meta.rawLvl));
+    const needNewList = !activeAbs || !activeNum;
+    const existingLvl = activeAbs && activeAbs.levels[ilvl];
+    const formatConflict = existingLvl && existingLvl.key !== fmt.key;
+
+    if (needNewList) {
+      activeAbs = { id: String(nextAbsId++), levels: {} };
+      activeAbs.levels[ilvl] = { ...fmt };
+      abstracts.push(activeAbs);
+
+      activeNum = { id: String(nextNumId++), abstractId: activeAbs.id, overrides: {} };
+      if (!fmt.isBullet) {
+        activeNum.overrides[ilvl] = fmt.start;
+      }
+      nums.push(activeNum);
+      levelCounters = { [ilvl]: fmt.start };
+    } else if (formatConflict) {
+      const clonedLevels = {};
+      for (let k = 0; k < ilvl; k++) {
+        if (activeAbs.levels[k]) clonedLevels[k] = { ...activeAbs.levels[k] };
+      }
+      clonedLevels[ilvl] = { ...fmt };
+
+      activeAbs = { id: String(nextAbsId++), levels: clonedLevels };
+      abstracts.push(activeAbs);
+
+      const newOverrides = {};
+      for (let k = 0; k < ilvl; k++) {
+        if (typeof levelCounters[k] === 'number' && clonedLevels[k] && !clonedLevels[k].isBullet) {
+          newOverrides[k] = levelCounters[k] + 1;
+        }
+      }
+      if (!fmt.isBullet) {
+        newOverrides[ilvl] = fmt.start;
+      }
+
+      activeNum = { id: String(nextNumId++), abstractId: activeAbs.id, overrides: newOverrides };
+      nums.push(activeNum);
+      levelCounters[ilvl] = fmt.start;
+      for (let k = ilvl + 1; k <= 8; k++) delete levelCounters[k];
+    } else {
+      if (!existingLvl) {
+        activeAbs.levels[ilvl] = { ...fmt };
+        if (!fmt.isBullet && fmt.start !== 1 && typeof activeNum.overrides[ilvl] === 'undefined') {
+          activeNum.overrides[ilvl] = fmt.start;
+        }
+        levelCounters[ilvl] = fmt.start;
+      } else {
+        levelCounters[ilvl] = (levelCounters[ilvl] || 0) + 1;
+      }
+      for (let k = ilvl + 1; k <= 8; k++) delete levelCounters[k];
+    }
+
+    itemAssignments.set(i, {
+      numId: activeNum.id,
+      ilvl,
+      strippedRuns: meta.stripped.runs
+    });
+  }
+
+  let abstractsXml = '';
+  for (const abs of abstracts) {
+    let lvlsXml = '';
+    for (let k = 0; k <= 8; k++) {
+      const l = abs.levels[k];
+      if (!l) continue;
+      const leftPos = (k + 1) * 360;
+      const lvlText = l.isBullet ? l.lvlTextTpl : l.lvlTextTpl.replace('%L', `%${k + 1}`);
+      const safeLvlText = lvlText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      lvlsXml += `<w:lvl w:ilvl="${k}"><w:start w:val="1"/><w:numFmt w:val="${l.numFmt}"/><w:lvlText w:val="${safeLvlText}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${leftPos}" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl>`;
+    }
+    abstractsXml += `<w:abstractNum w:abstractNumId="${abs.id}" w15:restartNumberingAfterBreak="0" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w:multiLevelType w:val="hybridMultilevel"/>${lvlsXml}</w:abstractNum>`;
+  }
+
+  let numsXml = '';
+  for (const n of nums) {
+    let ovXml = '';
+    for (const [k, startVal] of Object.entries(n.overrides)) {
+      ovXml += `<w:lvlOverride w:ilvl="${k}"><w:startOverride w:val="${startVal}"/></w:lvlOverride>`;
+    }
+    numsXml += `<w:num w:numId="${n.id}"><w:abstractNumId w:val="${n.abstractId}"/>${ovXml}</w:num>`;
+  }
+
+  return { itemAssignments, abstractsXml, numsXml };
+}
+
+// Helper for cell paragraph injection (Poin 3.1: Exact Prefix + Tab + Hanging Indent atau Auto-List | Poin 3.2: Bullet Dash Auto-List)
+function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isSection32 = false, useAutoList = false, autoListPlan = null) {
   const tcPr = targetCell.getElementsByTagNameNS(W_NS, "tcPr")[0];
   while (targetCell.firstChild) {
     targetCell.removeChild(targetCell.firstChild);
@@ -2075,8 +2267,17 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
       leftTwips = lvl32 === 1 ? "720" : "360";
       hangingTwips = "360";
       runsToRender = stripLeadingPrefixFromRuns(rawRuns).runs;
+    } else if (useAutoList && autoListPlan && autoListPlan.itemAssignments.has(i)) {
+      // Poin 3.1 (Mode Auto-List): Native Word Auto-List sesuai level & format prefix T.4.1
+      const assign = autoListPlan.itemAssignments.get(i);
+      useNumbering = true;
+      paraNumId = assign.numId;
+      targetLevel = assign.ilvl;
+      leftTwips = String((assign.ilvl + 1) * 360);
+      hangingTwips = "360";
+      runsToRender = assign.strippedRuns;
     } else {
-      // Poin 3.1: Pertahankan penomoran/huruf/bullet asli T.4.1 dengan Tab & Hanging Indent sesuai kedalaman level
+      // Poin 3.1 (Mode Presisi): Pertahankan penomoran/huruf/bullet asli T.4.1 dengan Tab & Hanging Indent sesuai kedalaman level
       const stripped = stripLeadingPrefixFromRuns(rawRuns);
       const cleanPrefix = (stripped.prefix || '').trim();
       const lvl = typeof pItem.level === 'number' ? pItem.level : 0;
@@ -2249,7 +2450,7 @@ function saveInjectedBufferToDB(buffer) {
 }
 
 // Injeksi XML dan kembalikan Blob serta ArrayBuffer dokumen T.4.2
-async function generateInjectedDocx() {
+async function generateInjectedDocx(useAutoList = false) {
   if (!currentDocxFile) {
     throw new Error("Silakan upload file template T.4.2 (.docx) terlebih dahulu.");
   }
@@ -2294,7 +2495,17 @@ async function generateInjectedDocx() {
     throw new Error("Tidak menemukan sel 'Fungsi-fungsi yang diuji' atau 'tidak diuji' pada tabel dokumen T.4.2");
   }
 
-  // Ekstrak atau daftarkan numId native Word Auto-List (Poin 3.1: 1. / a., Poin 3.2: - )
+  // Pastikan tanda baca (; dan .) dan cetak miring istilah asing terstandarisasi
+  applyStandardizedPunctuation(currentScope31);
+  applyStandardizedPunctuation(currentScope32);
+  applyPuebiAndForeignFormatting(currentScope31);
+  applyPuebiAndForeignFormatting(currentScope32);
+
+  const autoListPlan31 = useAutoList && currentScope31.length > 0
+    ? buildAutoListPlanForScope(currentScope31)
+    : null;
+
+  // Ekstrak atau daftarkan numId native Word Auto-List (Poin 3.1: 1. / a. / dinamis, Poin 3.2: - )
   let numId31 = "999";
   let numId32 = "998";
 
@@ -2346,9 +2557,13 @@ async function generateInjectedDocx() {
       extraAbstracts += `<w:abstractNum w:abstractNumId="9998"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl><w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="▪"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
     }
 
-    // Bersihkan entri num 988, 989, 990-999 lama jika ada
-    numXmlStr = numXmlStr.replace(/<w:num\s+[^>]*w:numId="(?:98[89]|99\d)"[\s\S]*?<\/w:num>/g, '');
-    numXmlStr = numXmlStr.replace(/<w:abstractNum\s+[^>]*w:abstractNumId="999[6789]"[\s\S]*?<\/w:abstractNum>/g, '');
+    // Bersihkan entri num 910-999 & abstractNum 9100-9999 lama jika ada
+    numXmlStr = numXmlStr.replace(/<w:num\s+[^>]*w:numId="(?:98[89]|9[1-9]\d)"[\s\S]*?<\/w:num>/g, '');
+    numXmlStr = numXmlStr.replace(/<w:abstractNum\s+[^>]*w:abstractNumId="(?:999[6789]|9[1-8]\d\d)"[\s\S]*?<\/w:abstractNum>/g, '');
+
+    if (autoListPlan31 && autoListPlan31.abstractsXml) {
+      extraAbstracts += autoListPlan31.abstractsXml;
+    }
 
     // Pastikan abstractNum 9997 untuk Bullet (•) 3.1 dan 9996 untuk A. -> 1. -> a. selalu tersedia
     extraAbstracts += `<w:abstractNum w:abstractNumId="9997"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>`;
@@ -2369,7 +2584,8 @@ async function generateInjectedDocx() {
       numXmlStr = numXmlStr.replace("</w:numbering>", extraAbstracts + "</w:numbering>");
     }
 
-    numXmlStr = numXmlStr.replace("</w:numbering>", `${extraNums31}${newNum32}${newNumBullet}${newNumUpper}</w:numbering>`);
+    const extraAutoNums31 = autoListPlan31 ? autoListPlan31.numsXml : '';
+    numXmlStr = numXmlStr.replace("</w:numbering>", `${extraNums31}${newNum32}${newNumBullet}${newNumUpper}${extraAutoNums31}</w:numbering>`);
     zip.file("word/numbering.xml", numXmlStr);
   } else {
     // Jika template belum memiliki numbering.xml sama sekali
@@ -2377,13 +2593,17 @@ async function generateInjectedDocx() {
     for (let rId = 997; rId >= 990; rId--) {
       extraNumsFallback += `  <w:num w:numId="${rId}"><w:abstractNumId w:val="9999"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>\n`;
     }
+    const extraAutoAbsFallback = autoListPlan31 ? autoListPlan31.abstractsXml : '';
+    const extraAutoNumsFallback = autoListPlan31 ? autoListPlan31.numsXml : '';
     const newNumberingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:abstractNum w:abstractNumId="9999" w15:restartNumberingAfterBreak="0" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0" w:tplc="A3F09BCE"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl><w:lvl w:ilvl="1" w:tplc="04090019"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%2."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>
   <w:abstractNum w:abstractNumId="9998"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>
   <w:abstractNum w:abstractNumId="9997"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Bookman Old Style" w:hAnsi="Bookman Old Style" w:cs="Bookman Old Style"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:lvl></w:abstractNum>
+  ${extraAutoAbsFallback}
   ${extraNumsFallback}  <w:num w:numId="998"><w:abstractNumId w:val="9998"/></w:num>
   <w:num w:numId="989"><w:abstractNumId w:val="9997"/></w:num>
+  ${extraAutoNumsFallback}
 </w:numbering>`;
     zip.file("word/numbering.xml", newNumberingXml);
 
@@ -2405,17 +2625,11 @@ async function generateInjectedDocx() {
     }
   }
 
-  // Pastikan tanda baca (; dan .) dan cetak miring istilah asing terstandarisasi
-  applyStandardizedPunctuation(currentScope31);
-  applyStandardizedPunctuation(currentScope32);
-  applyPuebiAndForeignFormatting(currentScope31);
-  applyPuebiAndForeignFormatting(currentScope32);
-
   if (targetCell31 && currentScope31.length > 0) {
-    injectParagraphsToCell(xmlDoc, W_NS, targetCell31, currentScope31, numId31, false);
+    injectParagraphsToCell(xmlDoc, W_NS, targetCell31, currentScope31, numId31, false, useAutoList, autoListPlan31);
   }
   if (targetCell32 && currentScope32.length > 0) {
-    injectParagraphsToCell(xmlDoc, W_NS, targetCell32, currentScope32, numId32, true);
+    injectParagraphsToCell(xmlDoc, W_NS, targetCell32, currentScope32, numId32, true, useAutoList, null);
   }
 
   // Serialize and save back
@@ -2434,40 +2648,42 @@ async function generateInjectedDocx() {
 }
 
 // ---------------------------------------------------------------------------
-// Listener: Injeksi & Download .docx
+// Listener: Injeksi & Download .docx (Dengan Auto-List & Tanpa Auto-List)
 // ---------------------------------------------------------------------------
+async function handleDocxInjectClick(btnEl, useAutoList) {
+  const originalHtml = btnEl.innerHTML;
+  setDocxButtonsDisabled(true);
+  btnEl.textContent = "Sedang menginjeksi dokumen...";
+
+  try {
+    const { blob, fileName } = await generateInjectedDocx(useAutoList);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const suffix = useAutoList ? "AutoList_" : "";
+    a.download = `Updated_${suffix}${fileName}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    const modeLabel = useAutoList ? "dengan Auto-List" : "tanpa Auto-List";
+    showToast(`Dokumen T.4.2 (.docx) ${modeLabel} berhasil diinjeksi & diunduh! 🎉`);
+  } catch (err) {
+    console.error(err);
+    alert(`Gagal menginjeksi DOCX: ${err.message}`);
+  } finally {
+    btnEl.innerHTML = originalHtml;
+    const text = getEditorPlainText().trim();
+    setDocxButtonsDisabled(!currentDocxFile || text.length === 0);
+  }
+}
+
 if (btnInjectDocx) {
-  btnInjectDocx.addEventListener('click', async () => {
-    btnInjectDocx.disabled = true;
-    btnInjectDocx.textContent = "Sedang menginjeksi dokumen...";
-
-    try {
-      const { blob, fileName } = await generateInjectedDocx();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Updated_${fileName}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      showToast("Dokumen T.4.2 (.docx) berhasil diinjeksi & diunduh! 🎉");
-    } catch (err) {
-      console.error(err);
-      alert(`Gagal menginjeksi DOCX: ${err.message}`);
-    } finally {
-      btnInjectDocx.disabled = false;
-      btnInjectDocx.innerHTML = `
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span>Injeksi &amp; Download File T.4.2 (.docx)</span>
-      `;
-    }
-  });
+  btnInjectDocx.addEventListener('click', () => handleDocxInjectClick(btnInjectDocx, false));
+}
+if (btnInjectDocxAutolist) {
+  btnInjectDocxAutolist.addEventListener('click', () => handleDocxInjectClick(btnInjectDocxAutolist, true));
 }
 
 // Initialize and restore previous session

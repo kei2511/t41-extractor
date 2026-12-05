@@ -134,14 +134,24 @@
           <span class="drop-hint">Otomatis menggantikan tabel fungsi yang diuji dengan format rapi</span>
         </div>
       </div>
-      <button id="btn-inject-docx" class="btn btn-accent" disabled>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span>Injeksi &amp; Download File T.4.2 (.docx)</span>
-      </button>
+      <div class="action-buttons-grid">
+        <button id="btn-inject-docx-autolist" class="btn btn-accent" disabled title="Injeksi T.4.2 dengan Native Word Auto-List">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Download T.4.2 (Auto-List)</span>
+        </button>
+        <button id="btn-inject-docx" class="btn btn-secondary" disabled title="Injeksi T.4.2 dengan Teks Prefix &amp; Hanging Indent (Tanpa Auto-List)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Download T.4.2 (Tanpa Auto-List)</span>
+        </button>
+      </div>
     </section>
 
     <!-- Toast Notification -->
