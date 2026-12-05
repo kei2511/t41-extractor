@@ -460,7 +460,7 @@ if (btnClear) {
     currentParagraphsData = [];
     currentActiveTab = '31';
     updateTabButtons();
-    pdfFilenameLabel.innerHTML = 'Pilih atau Drag & Drop file <strong>T.4.1 (.docx diutamakan / .pdf)</strong>';
+    pdfFilenameLabel.innerHTML = 'Pilih atau Drag & Drop file <strong>T.4.1 (.pdf diutamakan / .docx)</strong>';
     filePdfInput.value = '';
     itemCountBadge.textContent = '0 item';
     updateSourceBadge(null);
