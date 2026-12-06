@@ -2,9 +2,11 @@
 
 ## 1. Update Fitur Saat Ini (Sudah Selesai)
 - **Tersedia 2 Opsi Output T.4.2 (`.docx`)**:
-  1. **Download T.4.2 (Auto-List)**: Menggunakan *Native Word Auto-List*, sehingga jika dokumen diedit atau ditambah/dikurangi barisnya di Word, penomoran otomatis menyesuaikan.
-  2. **Download T.4.2 (Tanpa Auto-List)**: Menjaga penomoran, huruf, dan simbol asli dari T.4.1 apa adanya (berguna sebagai cadangan jika ada dokumen dengan penomoran tidak berurutan atau format khusus seperti WBS bertingkat).
-- **Akurasi Deteksi Tetap Terjaga**: Proses ekstraksi T.4.1 berjalan terpisah sebelum generate T.4.2, sehingga mengaktifkan kembali fitur Auto-List **tidak mengurangi akurasi deteksi ruang lingkup**.
+  1. **Download T.4.2 (Auto-List)**: Menggunakan *Native Word Auto-List*, sehingga jika dokumen diedit atau ditambah/dikurangi barisnya di Word, penomoran otomatis menyesuaikan. Kini sudah mendukung format bertingkat hingga 4 level (campuran angka, huruf, simbol bullet, angka romawi, tanda kurung, serta header tanpa nomor).
+  2. **Download T.4.2 (Tanpa Auto-List)**: Menjaga penomoran, huruf, dan simbol asli dari T.4.1 apa adanya. Opsi ini berguna sebagai cadangan jika di T.4.1 ada nomor yang sengaja lompat (misal `1., 4., 5.`) dan wajib tetap lompat persis seperti aslinya.
+- **Penjelasan Singkat ke User soal Auto-List**:
+  - Waktu itu Auto-List sempat dilepas **bukan karena pembacaan ruang lingkupnya kurang akurat**, melainkan karena versi Auto-List sebelumnya masih kaku sehingga dokumen dengan penomoran campuran/bertingkat sering berubah formatnya di Word.
+  - Sekarang engine Auto-List sudah ditingkatkan agar bisa membaca format campuran tersebut, **dan** akurasi ekstraksi T.4.1 tetap terjaga karena proses pembacaan T.4.1 berjalan terpisah sebelum pembuatan file T.4.2.
 - **Pembaruan Panduan UI**: Tampilan aplikasi sudah disesuaikan untuk mengutamakan input T.4.1 berformat **`.pdf`** (dengan `.docx` sebagai alternatif) serta menjelaskan perbedaan kedua tombol output.
 
 ---
