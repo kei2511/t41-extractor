@@ -150,6 +150,7 @@ function getParagraphsFromEditor() {
         }
       } else if (node.nodeType === Node.ELEMENT_NODE) {
         const tag = node.tagName.toLowerCase();
+        if (tag === 'br') runs.push({ text: '\n', bold: isBold, italic: isItalic });
         const bold = isBold || tag === 'b' || tag === 'strong' || node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600;
         const italic = isItalic || tag === 'i' || tag === 'em' || node.style.fontStyle === 'italic';
         for (const child of node.childNodes) {
@@ -206,7 +207,7 @@ function renderParagraphsToEditor(paragraphs) {
 
     let pHtml = '';
     for (const r of runs) {
-      let t = escapeHtml(r.text);
+      let t = escapeHtml(r.text).replace(/\n/g, '<br>');
       if (r.bold && r.italic) t = `<b><i>${t}</i></b>`;
       else if (r.bold) t = `<b>${t}</b>`;
       else if (r.italic) t = `<i>${t}</i>`;
@@ -1087,7 +1088,16 @@ function parseScopeTokensRich(tokens) {
         }
       }
 
-      let cleanedStr = (prefixSpace ? ' ' : '') + tok.str;
+      // Short list title followed by a longer, aligned description on a new line.
+      // Require enough unused width to rule out ordinary word wrapping.
+      const prev = group[idx - 1];
+      const titleBreak = idx > 0 && Math.abs(tok.y - prev.y) > 4
+        && Math.abs(prev.y - group[0].y) <= 4
+        && /^(?:\d+|[a-z])[.)]\s+/i.test(group.slice(0, idx).map(t => t.str).join(' '))
+        && tok.x > group[0].x + 4 && /^[A-Z]/.test(tok.str)
+        && group.slice(idx).some(t => Math.abs(t.y - tok.y) <= 4
+          && t.x + t.w > prev.x + prev.w + Math.max(24, tok.w * tok.str.split(/\s/)[0].length / tok.str.length + 4));
+      let cleanedStr = (titleBreak ? '\n' : prefixSpace ? ' ' : '') + tok.str;
       cleanedStr = cleanedStr.replace(/\\\(|\(/g, '(').replace(/\\\)|\)/g, ')');
       cleanedStr = cleanedStr.replace(/\(CIU\\/g, '(CIU)').replace(/\(TKT\\/g, '(TKT)');
 
@@ -1744,7 +1754,7 @@ function stripLeadingPrefixFromRuns(runs) {
 function renderRunsToHtml(runs) {
   let html = '';
   for (const r of runs) {
-    let t = escapeHtml(r.text);
+    let t = escapeHtml(r.text).replace(/\n/g, '<br>');
     let spanStyle = "font-family: 'Bookman Old Style', serif; font-size: 10.0pt; line-height: 1.15; mso-ascii-font-family: 'Bookman Old Style'; mso-hansi-font-family: 'Bookman Old Style'; mso-bidi-font-family: 'Bookman Old Style';";
     if (r.bold) spanStyle += " font-weight: bold;";
     if (r.italic) spanStyle += " font-style: italic;";
@@ -2125,7 +2135,7 @@ function buildAutoListPlanForScope(paragraphs) {
 
   let activeAbs = null;
   let activeNum = null;
-  let levelCounters = {};
+  const parents = [];
 
   // Precompute stripped prefix + level for lookahead (needed to disambiguate "i." vs "ii.")
   const metaList = paragraphs.map((pItem) => {
@@ -2156,12 +2166,18 @@ function buildAutoListPlanForScope(paragraphs) {
       if (!meta.cleanPrefix || meta.rawLvl < 0) {
         activeAbs = null;
         activeNum = null;
-        levelCounters = {};
+        parents.length = 0;
       }
       continue;
     }
 
     const ilvl = Math.max(0, Math.min(8, meta.rawLvl));
+    // Switching a child format must not advance or replace its parent list.
+    while (parents.length && ilvl < parents[parents.length - 1].level) {
+      const parent = parents.pop();
+      activeAbs = parent.abs;
+      activeNum = parent.num;
+    }
     const needNewList = !activeAbs || !activeNum;
     const existingLvl = activeAbs && activeAbs.levels[ilvl];
     const formatConflict = existingLvl && existingLvl.key !== fmt.key;
@@ -2176,8 +2192,10 @@ function buildAutoListPlanForScope(paragraphs) {
         activeNum.overrides[ilvl] = fmt.start;
       }
       nums.push(activeNum);
-      levelCounters = { [ilvl]: fmt.start };
     } else if (formatConflict) {
+      if (ilvl > 0 && (!parents.length || parents[parents.length - 1].level < ilvl)) {
+        parents.push({ level: ilvl, abs: activeAbs, num: activeNum });
+      }
       const clonedLevels = {};
       for (let k = 0; k < ilvl; k++) {
         if (activeAbs.levels[k]) clonedLevels[k] = { ...activeAbs.levels[k] };
@@ -2188,30 +2206,15 @@ function buildAutoListPlanForScope(paragraphs) {
       abstracts.push(activeAbs);
 
       const newOverrides = {};
-      for (let k = 0; k < ilvl; k++) {
-        if (typeof levelCounters[k] === 'number' && clonedLevels[k] && !clonedLevels[k].isBullet) {
-          newOverrides[k] = levelCounters[k] + 1;
-        }
-      }
       if (!fmt.isBullet) {
         newOverrides[ilvl] = fmt.start;
       }
 
       activeNum = { id: String(nextNumId++), abstractId: activeAbs.id, overrides: newOverrides };
       nums.push(activeNum);
-      levelCounters[ilvl] = fmt.start;
-      for (let k = ilvl + 1; k <= 8; k++) delete levelCounters[k];
-    } else {
-      if (!existingLvl) {
-        activeAbs.levels[ilvl] = { ...fmt };
-        if (!fmt.isBullet && fmt.start !== 1 && typeof activeNum.overrides[ilvl] === 'undefined') {
-          activeNum.overrides[ilvl] = fmt.start;
-        }
-        levelCounters[ilvl] = fmt.start;
-      } else {
-        levelCounters[ilvl] = (levelCounters[ilvl] || 0) + 1;
-      }
-      for (let k = ilvl + 1; k <= 8; k++) delete levelCounters[k];
+    } else if (!existingLvl) {
+      activeAbs.levels[ilvl] = { ...fmt };
+      if (!fmt.isBullet && fmt.start !== 1) activeNum.overrides[ilvl] = fmt.start;
     }
 
     itemAssignments.set(i, {
@@ -2409,12 +2412,13 @@ function injectParagraphsToCell(xmlDoc, W_NS, targetCell, paragraphs, numId, isS
       }
       r.appendChild(rPr);
 
-      const t = xmlDoc.createElementNS(W_NS, "w:t");
-      t.textContent = runData.text;
-      if (runData.text.startsWith(' ') || runData.text.endsWith(' ') || runData.text.includes('  ')) {
-        t.setAttribute("xml:space", "preserve");
-      }
-      r.appendChild(t);
+      runData.text.split('\n').forEach((part, index) => {
+        if (index) r.appendChild(xmlDoc.createElementNS(W_NS, "w:br"));
+        const t = xmlDoc.createElementNS(W_NS, "w:t");
+        t.textContent = part;
+        if (/^ | $|  /.test(part)) t.setAttribute("xml:space", "preserve");
+        r.appendChild(t);
+      });
       if (runData.addTab) {
         const tabEl = xmlDoc.createElementNS(W_NS, "w:tab");
         r.appendChild(tabEl);

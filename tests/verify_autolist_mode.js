@@ -169,5 +169,21 @@ function inspectCell(cell) {
   assert.strictEqual(rows[2].ilvl, '0');
 }
 
+// A child format change must not consume a parent number in Word.
+{
+  const items = [
+    ['1. Group', 0], ['a. Entry', 1], ['• Detail', 2],
+    ['2. Group', 0], ['a. Entry', 1], ['1. Detail', 2],
+    ['2. Detail', 2], ['b. Summary', 1], ['3. Group', 0],
+    ['a. Entry', 1], ['1. Detail', 2], ['b. Summary', 1]
+  ].map(([text, level]) => makeItem(text, level));
+  const plan = exported.buildAutoListPlanForScope(items);
+  const id = i => plan.itemAssignments.get(i).numId;
+  for (const i of [1, 3, 4, 7, 8, 9, 11]) assert.strictEqual(id(i), id(0));
+  assert.notStrictEqual(id(5), id(2));
+  assert.strictEqual(id(5), id(6));
+  assert.notStrictEqual(id(5), id(10));
+}
+
 console.log('ALL AUTOLIST MODE TESTS PASSED!');
 

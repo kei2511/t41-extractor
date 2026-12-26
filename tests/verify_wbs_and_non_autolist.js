@@ -189,6 +189,18 @@ const mockWbs = [
   { str: 'parameter', x: 160, y: 455 }
 ];
 
+// Same item, a short heading, then a description wider than the heading.
+for (const width of [40, 180]) {
+  const tokens = mockWbs.map(t => ({ ...t }));
+  const pos = tokens.findIndex(t => t.str === 'Statistik Laporan');
+  tokens.splice(pos, 1,
+    { str: 'Hasil Uji', x: 145, y: 530, w: width },
+    { str: 'Informasi tambahan untuk pengguna', x: 145, y: 522, w: 185 });
+  const parsed = api.parseScopeTokensRich(tokens);
+  const content = parsed.scope31[14].runs.map(r => r.text).join('');
+  assert(content.includes(width === 40 ? 'Hasil Uji\nInformasi' : 'Hasil Uji Informasi'), content);
+}
+
 const wbsParsed = api.parseScopeTokensRich(mockWbs);
 const wbsInjected = runCellInject(wbsParsed.scope31, false);
 console.log('=== WBS INJECTED ===');
