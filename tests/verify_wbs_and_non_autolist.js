@@ -484,4 +484,19 @@ assert(pers31.some(it => it.text.startsWith('1.3.\tForward Lanjutan')), '1.3. mu
 assert(pers31.some(it => it.text.startsWith('·\tPerbaikan UI pagination')), 'Middle-dot · bullet must split cleanly');
 assert.strictEqual(persParsed.scope32.length, 2, 'Persuratan without real 1.2 must only have 2 default 3.2 items');
 
+// === Test 12: Empty 1.2 with Unicode minus '−' and wrapped 'diuji' must only yield 2 default 3.2 items ===
+const mockEmpty32Diuji = [
+  { str: '1.1.', x: 50, y: 780 },
+  { str: '1.', x: 110, y: 760 },
+  { str: 'Menu A', x: 125, y: 760 },
+  { str: '1.2.', x: 50, y: 720 },
+  { str: '−', x: 110, y: 720 },
+  { str: 'Fungsi-fungsi', x: 50, y: 708 },
+  { str: 'yang tidak', x: 50, y: 696 },
+  { str: 'diuji', x: 50, y: 684 },
+  { str: '2. Aspek Pendukung Pengujian', x: 50, y: 650 }
+];
+const empty32Res = api.parseScopeTokensRich(mockEmpty32Diuji);
+assert.strictEqual(empty32Res.scope32.length, 2, 'Empty 1.2 with − and wrapped diuji must not leak diuji into 3.2');
+
 console.log('ALL WBS + NON-AUTOLIST TESTS PASSED!');

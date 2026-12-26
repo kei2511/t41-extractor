@@ -828,7 +828,7 @@ async function extractScopeFromDocx(arrayBuffer) {
       for (const sp of subParts) {
         let c = sp.replace(/^(?:[•\-\*]\s*|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
         c = c.replace(/[;\.]\s*$/, '').trim();
-        if (c && !/^[\-\–\—\s.;:]+$/.test(c) && !/^\d{1,3}$/.test(c) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(c.toLowerCase())) {
+        if (c && !/^[\-\–\—\u2212\s.;:]+$/.test(c) && !/^\d{1,3}$/.test(c) && !/^(?:(?:fungsi\s*-?\s*)?fungsi(?:\s+yang)?(?:\s+tidak)?|(?:yang\s+)?tidak)?\s*di\s*uji$/i.test(c) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(c.toLowerCase())) {
           t41Items32.push(c);
         }
       }
@@ -1169,7 +1169,7 @@ function parseScopeTokensRich(tokens) {
     for (let i = startIdx12; i < Math.min(tokens.length, startIdx12 + 25); i++) {
       const t = tokens[i].str.trim();
       if (/^1\.2\.?(?:\s+Fungsi[\s\-]*(?:fungsi(?:\s+yang(?:\s+tidak(?:\s+di\s*uji)?)?)?)?)?$/i.test(t) ||
-        /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|(?:fungsi\s+)?yang\s+tidak(\s+di(\s*uji)?)?|tidak\s+di(\s*uji)?|di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|-|–|—|:)$/i.test(t)) {
+        /^(Fungsi\s*-?\s*fungsi(\s+yang(\s+tidak(\s+di\s*uji)?)?)?|(?:fungsi\s+)?yang\s+tidak(\s+di(\s*uji)?)?|tidak\s+di(\s*uji)?|di\s*uji|Fungsi-?|fungsi|yang|tidak|diuji|uji|cakupan|adapun|adalah|sebagai|berikut|[\-\–\—\u2212:])$/i.test(t)) {
         continue;
       }
       contentStart12 = i;
@@ -1257,9 +1257,9 @@ function parseScopeTokensRich(tokens) {
           const isBulletChunk = sp.startsWith('<<<SUB>>>');
           let cleanL = sp.replace(/^<<<(?:SUB|NUM)>>>/, '').replace(/\s*\r?\n\s*/g, ' ').trim().replace(/^(?:[•▪▫◦○●➢‣∙·\-\*]\s*|o\s+(?=[a-zA-Z0-9(])|\(?\d+[\.\)]\s*|\(?[a-zA-Z][\.\)]\s*)+/, '').trim();
           cleanL = cleanL.replace(/\s*\bT\.?\s*4\.\s*\d+\b\s*/gi, ' ').trim();
-          cleanL = cleanL.replace(/^(?:\d+(?:\.\d+)?\.?\s*)?(?:Fungsi\s*-\s*)?fungsi(?:\s+yang)?(?:\s+tidak)?\s+di\s*uji\s*[:\-–—\s]*/i, '').trim();
+          cleanL = cleanL.replace(/^(?:\d+(?:\.\d+)?\.?\s*)?(?:(?:Fungsi\s*-\s*)?fungsi(?:\s+yang)?(?:\s+tidak)?|(?:yang\s+)?tidak)?\s*di\s*uji\s*[:\-–—\u2212\s]*/i, '').trim();
           cleanL = cleanL.replace(/[;\.]\s*$/, '').trim();
-          if (cleanL && !/^[\-\–\—\s.;:]+$/.test(cleanL) && !/^\d{1,3}$/.test(cleanL) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(cleanL.toLowerCase())) {
+          if (cleanL && !/^[\-\–\—\u2212\s.;:]+$/.test(cleanL) && !/^\d{1,3}$/.test(cleanL) && !['tidak ada', 'nihil', 'n/a', 'none', 'kosong'].includes(cleanL.toLowerCase())) {
             t41Items32.push({ text: cleanL, level: (hasNumberedParents12 && isBulletChunk) ? 1 : 0 });
           }
         }
