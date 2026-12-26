@@ -41,6 +41,7 @@ let currentFileType = null; // 'docx' or 'pdf'
 let currentDocxFile = null;
 let currentScope31 = []; // Array of paragraphs for 3.1
 let currentScope32 = []; // Array of paragraphs for 3.2
+let currentRawExtraction = { section11Text: '', section12Text: '' }; // Raw text 1.1 & 1.2 for AI JSON bridge
 let currentActiveTab = '31'; // '31', '32', or 'all'
 let currentParagraphsData = []; // Backward compatibility
 
@@ -412,6 +413,7 @@ filePdfInput.addEventListener('change', async (e) => {
 
     currentScope31 = result.scope31 || [];
     currentScope32 = result.scope32 || [];
+    currentRawExtraction = result.raw || { section11Text: '', section12Text: '' };
     currentParagraphsData = currentScope31;
     currentActiveTab = '31';
     updateTabButtons();
@@ -855,7 +857,14 @@ async function extractScopeFromDocx(arrayBuffer) {
   applyPuebiAndForeignFormatting(finalDocxParagraphs);
   applyPuebiAndForeignFormatting(paragraphs32);
 
-  return { scope31: finalDocxParagraphs, scope32: paragraphs32 };
+  return {
+    scope31: finalDocxParagraphs,
+    scope32: paragraphs32,
+    raw: {
+      section11Text: extracted.map(p => (p.runs || []).map(r => r.text).join('')).join('\n'),
+      section12Text: t41Items32.join('\n')
+    }
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1290,7 +1299,17 @@ function parseScopeTokensRich(tokens) {
   applyPuebiAndForeignFormatting(paragraphs);
   applyPuebiAndForeignFormatting(paragraphs32);
 
-  return { scope31: paragraphs, scope32: paragraphs32 };
+  const raw11Text = selected.map(t => t.str).join(' ').replace(/\s+/g, ' ').trim();
+  const raw12Text = t41Items32.map(it => (typeof it === 'string' ? it : it.text)).join('\n');
+
+  return {
+    scope31: paragraphs,
+    scope32: paragraphs32,
+    raw: {
+      section11Text: raw11Text,
+      section12Text: raw12Text
+    }
+  };
 }
 
 /**
@@ -2685,6 +2704,138 @@ if (btnInjectDocx) {
 if (btnInjectDocxAutolist) {
   btnInjectDocxAutolist.addEventListener('click', () => handleDocxInjectClick(btnInjectDocxAutolist, true));
 }
+
+// ---------------------------------------------------------------------------
+// 5. BACKEND JSON BRIDGE (Untuk Integrasi AI / External Script tanpa UI FE)
+// ---------------------------------------------------------------------------
+
+function serializeParagraphsForJson(paragraphs, isSection32Default = false) {
+  return (paragraphs || []).map((p) => {
+    const runs = Array.isArray(p.runs)
+      ? p.runs.map((r) => ({
+          text: String(r.text || ''),
+          bold: Boolean(r.bold),
+          italic: Boolean(r.italic)
+        }))
+      : [{ text: String(p.text || ''), bold: false, italic: false }];
+    return {
+      level: typeof p.level === 'number' ? p.level : 0,
+      isCategory: Boolean(p.isCategory),
+      isSection32: typeof p.isSection32 === 'boolean' ? p.isSection32 : isSection32Default,
+      text: runs.map((r) => r.text).join(''),
+      runs
+    };
+  });
+}
+
+function normalizeParagraphsFromJson(items, isSection32Default = false) {
+  if (!Array.isArray(items)) return [];
+  const normalized = [];
+  for (const item of items) {
+    if (!item) continue;
+    let runs = [];
+    if (Array.isArray(item.runs) && item.runs.length > 0) {
+      runs = item.runs
+        .map((r) => ({
+          text: String(r && r.text !== undefined ? r.text : ''),
+          bold: Boolean(r && r.bold),
+          italic: Boolean(r && r.italic)
+        }))
+        .filter((r) => r.text.length > 0);
+    }
+    if (runs.length === 0 && typeof item.text === 'string' && item.text.trim().length > 0) {
+      runs = [{ text: item.text, bold: false, italic: false }];
+    }
+    if (runs.length === 0) continue;
+    normalized.push({
+      runs,
+      level: typeof item.level === 'number' && !Number.isNaN(item.level) ? item.level : 0,
+      isCategory: Boolean(item.isCategory),
+      isSection32: typeof item.isSection32 === 'boolean' ? item.isSection32 : isSection32Default
+    });
+  }
+  return normalized;
+}
+
+function buildScopeJsonPayload() {
+  if (typeof saveEditorChangesToCurrentTab === 'function' && typeof resultEditor !== 'undefined' && resultEditor) {
+    saveEditorChangesToCurrentTab();
+  }
+  return {
+    schemaVersion: '1.0',
+    generatedAt: new Date().toISOString(),
+    source: {
+      fileName: currentInputFile ? currentInputFile.name : null,
+      fileType: currentFileType || null
+    },
+    raw: {
+      section11Text: currentRawExtraction ? (currentRawExtraction.section11Text || '') : '',
+      section12Text: currentRawExtraction ? (currentRawExtraction.section12Text || '') : ''
+    },
+    scope31: serializeParagraphsForJson(currentScope31, false),
+    scope32: serializeParagraphsForJson(currentScope32, true)
+  };
+}
+
+function exportScopeToJson(options = {}) {
+  const pretty = options.pretty !== false;
+  const payload = buildScopeJsonPayload();
+  return pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
+}
+
+function importScopeFromJson(jsonOrObject, options = {}) {
+  const data = typeof jsonOrObject === 'string' ? JSON.parse(jsonOrObject) : jsonOrObject;
+  if (!data || typeof data !== 'object') {
+    throw new Error('Format JSON scope tidak valid.');
+  }
+
+  if (Array.isArray(data.scope31)) {
+    currentScope31 = normalizeParagraphsFromJson(data.scope31, false);
+  }
+  if (Array.isArray(data.scope32)) {
+    currentScope32 = normalizeParagraphsFromJson(data.scope32, true);
+  }
+  if (data.raw && typeof data.raw === 'object') {
+    currentRawExtraction = {
+      section11Text: String(data.raw.section11Text || ''),
+      section12Text: String(data.raw.section12Text || '')
+    };
+  }
+
+  if (options.applyFormatting) {
+    applyStandardizedPunctuation(currentScope31);
+    applyStandardizedPunctuation(currentScope32);
+    applyPuebiAndForeignFormatting(currentScope31);
+    applyPuebiAndForeignFormatting(currentScope32);
+  }
+
+  currentParagraphsData = currentActiveTab === '32' ? currentScope32 : currentScope31;
+
+  if (options.render !== false && typeof renderCurrentTab === 'function' && typeof resultEditor !== 'undefined' && resultEditor) {
+    renderCurrentTab();
+    const plainText = getEditorPlainText().trim();
+    if (btnCopy) btnCopy.disabled = plainText.length === 0;
+    if (btnDownloadTxt) btnDownloadTxt.disabled = plainText.length === 0;
+    if (btnPrintPdf) btnPrintPdf.disabled = plainText.length === 0;
+    if (currentDocxFile) setDocxButtonsDisabled(plainText.length === 0);
+    if (typeof saveSession === 'function') saveSession();
+  }
+
+  return { scope31: currentScope31, scope32: currentScope32 };
+}
+
+globalThis.T42ScopeBridge = {
+  exportPayload: buildScopeJsonPayload,
+  exportJson: exportScopeToJson,
+  importJson: importScopeFromJson,
+  generateDocx: generateInjectedDocx,
+  getState: () => ({
+    scope31: currentScope31,
+    scope32: currentScope32,
+    raw: currentRawExtraction,
+    activeTab: currentActiveTab
+  })
+};
 
 // Initialize and restore previous session
 restoreSession();
