@@ -1,3 +1,4 @@
+import Review from './Review.jsx'
 import React,{useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Sun,Moon,CircleHelp,RotateCcw,CloudUpload,FilePlus2,Files,Copy,Printer,FileDown,Download,ShieldCheck,ScanText,FileText,X,Bold,Italic,ChevronRight} from 'lucide-react'
@@ -76,11 +77,11 @@ function App(){
  <div className="tools flex items-center gap-2">
  {[[Bold,'bold','Tebal'],[Italic,'italic','Miring']].map(([Icon,cmd,title])=><button key={cmd} title={title} onMouseDown={e=>e.preventDefault()} onClick={()=>{document.getElementById('result-text').focus();document.execCommand(cmd)}}><Icon/></button>)}
  <button className="ml-auto" id="btn-copy" disabled><Copy/>Salin</button><button id="btn-download-txt" disabled><FileDown/>TXT</button><button id="btn-print-pdf" disabled><Printer/>PDF</button>
- </div></section></div>
+ </div><Review/></section></div>
  <section className="export flex flex-wrap items-center gap-4"><i><FileText/></i><div className="mr-auto"><h3>Laporan SIT T.4.2</h3><p>Tambahkan template untuk mengunduh laporan Word.</p></div>
  <select aria-label="Penomoran" value={auto?'auto':'original'} onChange={e=>numbering(e.target.value==='auto')}><option value="auto">Penomoran otomatis</option><option value="original">Penomoran asli</option></select>
  {['-autolist',''].map((suffix,index)=><button key={suffix} hidden={auto!==!index} className="primary" disabled id={'btn-inject-docx'+suffix}><Download/>Unduh T.4.2</button>)}</section>
- <footer className="flex justify-center items-center gap-2"><ShieldCheck/>Dokumen diproses secara lokal di browser Anda.</footer>
+ <footer className="flex justify-center items-center gap-2"><ShieldCheck/>Ekstraksi dokumen berjalan di browser Anda.</footer>
  </main>
  <dialog><form method="dialog"><button title="Tutup" className="float-right"><X/></button></form><h3>Panduan ekstraksi</h3>
  <ol className="list-decimal pl-5"><li>Pilih PDF atau DOCX T.4.1. Ekstraksi berjalan otomatis.</li><li>Periksa bagian 3.1 dan 3.2. Klik teks untuk mengedit, lalu salin atau ekspor tab aktif.</li><li>Untuk laporan Word, pilih template DOCX T.4.2 dan gunakan penomoran otomatis atau pertahankan nomor asli.</li></ol><p>Hasil tersimpan di browser ini. Gunakan Reset untuk membersihkannya.</p></dialog>
