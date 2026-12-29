@@ -149,6 +149,10 @@ function getParagraphsFromEditor() {
           });
         }
       } else if (node.nodeType === Node.ELEMENT_NODE) {
+        if (node.dataset?.sourceMarker !== undefined) {
+          runs.push({text: node.dataset.sourceMarker + ' ', bold: false, italic: false});
+          return;
+        }
         const tag = node.tagName.toLowerCase();
         if (tag === 'br') runs.push({ text: '\n', bold: isBold, italic: isItalic });
         const bold = isBold || tag === 'b' || tag === 'strong' || node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600;
@@ -195,6 +199,34 @@ function getParagraphsFromEditor() {
   return paragraphs;
 }
 
+// Preview the same numbering instances and levels used by the DOCX writer.
+function updateWordMarkers(paragraphs = getParagraphsFromEditor()) {
+  if (!resultEditor.hasAttribute('data-word-layout')) return;
+  const automatic = document.querySelector('#numbering-mode')?.value === 'auto';
+  const rows = Array.from(resultEditor.querySelectorAll('.p-item'));
+  if (rows.length !== paragraphs.length) return;
+  const plan = automatic ? buildAutoListPlanForScope(paragraphs) : null;
+  let section32 = currentActiveTab === '32';
+  rows.forEach((row, index) => {
+    const item = paragraphs[index];
+    const text = (item.runs || item).map(run => run.text).join('');
+    if (currentActiveTab === 'all' && item.isCategory && /^3\.[12]\./.test(text)) section32 = text.startsWith('3.2.');
+    const marker = row.querySelector('.word-marker');
+    if (!marker) return;
+    const original = marker.dataset.sourceMarker ?? marker.textContent.trim();
+    if (automatic) {
+      marker.dataset.sourceMarker = original;
+      marker.contentEditable = 'false';
+    } else {
+      delete marker.dataset.sourceMarker;
+      marker.removeAttribute('contenteditable');
+    }
+    const assignment = plan?.itemAssignments.get(index);
+    const label = section32 ? (item.level > 0 ? '▪' : '-') : assignment?.label ?? original;
+    if (marker.textContent !== label + ' ') marker.textContent = label + ' ';
+  });
+}
+
 // Render paragraph model into editor HTML
 function renderParagraphsToEditor(paragraphs) {
   let html = '';
@@ -205,8 +237,13 @@ function renderParagraphsToEditor(paragraphs) {
       (runs.length > 0 && /^[a-zA-Z][\.\)]\s+/.test(runs.map(r => r.text).join('').trim())) ? 1 : 0
     );
 
-    let pHtml = '';
-    for (const r of runs) {
+    const sectionHeading = pData.isCategory && /^3\.[12]\./.test(runs.map(r => r.text).join('').trim());
+    const wordLayout = resultEditor.hasAttribute('data-word-layout');
+    const stripped = wordLayout && !sectionHeading && level >= 0
+      ? stripLeadingPrefixFromRuns(runs) : { prefix: '', runs };
+    const marker = stripped.prefix.trim();
+    let pHtml = marker ? `<span class="word-marker">${escapeHtml(marker)} </span>` : '';
+    for (const r of stripped.runs) {
       let t = escapeHtml(r.text).replace(/\n/g, '<br>');
       if (r.bold && r.italic) t = `<b><i>${t}</i></b>`;
       else if (r.bold) t = `<b>${t}</b>`;
@@ -215,11 +252,15 @@ function renderParagraphsToEditor(paragraphs) {
     }
 
     const levelClass = level > 0 ? ` level-${level}` : '';
-    const extraPadStyle = level >= 3 ? ` style="padding-left: ${level * 18}px;"` : '';
+    const depth = pData.isSection32 ? (level > 0 ? 1 : 0) : Math.max(0, level);
+    const extraPadStyle = wordLayout
+      ? ` style="margin-left:${depth * 18}pt;padding-left:${marker ? 18 : 0}pt;text-indent:${marker ? -18 : 0}pt"`
+      : level >= 3 ? ` style="padding-left: ${level * 18}px;"` : '';
     const isCategoryClass = pData.isCategory ? ' is-category' : '';
     html += `<div class="p-item${levelClass}${isCategoryClass}" data-level="${level}"${extraPadStyle}>${pHtml || '<br>'}</div>`;
   }
   resultEditor.innerHTML = html;
+  updateWordMarkers(paragraphs);
 }
 
 function escapeHtml(str) {
@@ -439,7 +480,19 @@ filePdfInput.addEventListener('change', async (e) => {
 });
 
 // Auto-save edited text in editor
-resultEditor.addEventListener('input', () => {
+document.querySelector('#numbering-mode')?.addEventListener('change', () => updateWordMarkers());
+resultEditor.addEventListener('input', (event) => {
+  if (resultEditor.hasAttribute('data-word-layout') && event.inputType === 'insertParagraph' &&
+      document.querySelector('#numbering-mode')?.value === 'auto') {
+    const focus = window.getSelection()?.focusNode;
+    const row = (focus?.nodeType === Node.ELEMENT_NODE ? focus : focus?.parentElement)?.closest('.p-item');
+    const prior = row?.previousElementSibling?.querySelector('.word-marker');
+    if (prior && !row.querySelector('.word-marker')) {
+      row.prepend(prior.cloneNode(true));
+      window.getSelection().collapse(row, 1);
+    }
+  }
+  if (resultEditor.hasAttribute('data-word-layout')) updateWordMarkers();
   saveEditorChangesToCurrentTab();
   updateItemCountDisplay();
   const text = getEditorPlainText().trim();
@@ -2217,7 +2270,24 @@ function buildAutoListPlanForScope(paragraphs) {
       if (!fmt.isBullet && fmt.start !== 1) activeNum.overrides[ilvl] = fmt.start;
     }
 
+    const counters = activeNum.counters || (activeNum.counters = []);
+    counters.length = ilvl + 1;
+    const number = counters[ilvl] === undefined ? activeNum.overrides[ilvl] ?? 1 : counters[ilvl] + 1;
+    counters[ilvl] = number;
+    let value = String(number);
+    if (fmt.numFmt === 'lowerLetter' || fmt.numFmt === 'upperLetter') {
+      const base = fmt.numFmt === 'lowerLetter' ? 97 : 65;
+      value = String.fromCharCode(base + (number - 1) % 26).repeat(Math.ceil(number / 26));
+    } else if (fmt.numFmt === 'lowerRoman') {
+      let remainder = number;
+      value = '';
+      for (const [weight, symbol] of [[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']]) {
+        value += symbol.repeat(Math.floor(remainder / weight));
+        remainder %= weight;
+      }
+    }
     itemAssignments.set(i, {
+      label: fmt.lvlTextTpl.replace('%L', value),
       numId: activeNum.id,
       ilvl,
       strippedRuns: meta.stripped.runs

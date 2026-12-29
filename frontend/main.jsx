@@ -72,14 +72,14 @@ function App(){
  <span hidden><span id="source-badge"/></span></h2>
  <div className="tabs flex"><button id="tab-31" className="active">3.1 Fungsi diuji</button><button id="tab-32">3.2 Fungsi tidak diuji</button><button id="tab-all">Semua</button></div>
  <div className="relative grow">
- <div id="result-text" contentEditable role="textbox" aria-label="Hasil ekstraksi" />
+ <div id="result-text" data-word-layout="" contentEditable role="textbox" aria-label="Hasil ekstraksi" />
  <div className="empty"><Paper/><strong>Belum ada hasil ekstraksi</strong><p>Unggah dokumen T.4.1 untuk melihat hasilnya di sini.</p></div></div>
  <div className="tools flex items-center gap-2">
  {[[Bold,'bold','Tebal'],[Italic,'italic','Miring']].map(([Icon,cmd,title])=><button key={cmd} title={title} onMouseDown={e=>e.preventDefault()} onClick={()=>{document.getElementById('result-text').focus();document.execCommand(cmd)}}><Icon/></button>)}
  <button className="ml-auto" id="btn-copy" disabled><Copy/>Salin</button><button id="btn-download-txt" disabled><FileDown/>TXT</button><button id="btn-print-pdf" disabled><Printer/>PDF</button>
  </div><Review/></section></div>
  <section className="export flex flex-wrap items-center gap-4"><i><FileText/></i><div className="mr-auto"><h3>Laporan SIT T.4.2</h3><p>Tambahkan template untuk mengunduh laporan Word.</p></div>
- <select aria-label="Penomoran" value={auto?'auto':'original'} onChange={e=>numbering(e.target.value==='auto')}><option value="auto">Penomoran otomatis</option><option value="original">Penomoran asli</option></select>
+ <select id="numbering-mode" aria-label="Penomoran" value={auto?'auto':'original'} onChange={e=>numbering(e.target.value==='auto')}><option value="auto">Penomoran otomatis</option><option value="original">Penomoran asli</option></select>
  {['-autolist',''].map((suffix,index)=><button key={suffix} hidden={auto!==!index} className="primary" disabled id={'btn-inject-docx'+suffix}><Download/>Unduh T.4.2</button>)}</section>
  <footer className="flex justify-center items-center gap-2"><ShieldCheck/>Ekstraksi dokumen berjalan di browser Anda.</footer>
  </main>
