@@ -19,7 +19,8 @@ if (strtok($_SERVER['CONTENT_TYPE'] ?? '', ';') !== 'application/json') {
 }
 $body = file_get_contents('php://input', false, null, 0, 64001);
 if (strlen($body) > 64000) respond(413, ['error' => 'Teks terlalu panjang untuk sekali pemeriksaan.']);
-$text = json_decode($body, true)['text'] ?? null;
+$input = json_decode($body, true);
+$text = $input['text'] ?? null;
 if (!is_string($text) || trim($text) === '') respond(400, ['error' => 'Pilih teks untuk diperiksa.']);
 
 $model = getenv('OLLAMA_MODEL');
@@ -28,8 +29,9 @@ $url = rtrim(getenv('OLLAMA_BASE_URL') ?: 'http://127.0.0.1:11434', '/');
 $payload = [
     'model' => $model, 'stream' => false, 'format' => 'json',
     'messages' => [
-        ['role' => 'system', 'content' => 'Periksa hanya typo dan spasi pada teks pengguna. Pertahankan makna, nomor, dan istilah. Balas JSON {"suggestions":[{"before":"kutipan persis","after":"koreksi"}]}. Jika sudah benar, kirim daftar kosong.'],
-        ['role' => 'user', 'content' => $text]
+        ['role' => 'system', 'content' => file_get_contents(__DIR__ . '/../review-prompt.txt')],
+        ['role' => 'user', 'content' => json_encode(['text' => $text, 'context' => $input['context'] ?? null], JSON_UNESCAPED_UNICODE)]
+
     ]
 ];
 $options = stream_context_create(['http' => [
@@ -39,14 +41,20 @@ $options = stream_context_create(['http' => [
 $result = @file_get_contents($url . '/api/chat', false, $options);
 if ($result === false) respond(503, ['error' => 'Periksa apakah Ollama aktif dan model sudah diunduh.']);
 $content = json_decode($result, true)['message']['content'] ?? '';
-$items = is_string($content) ? (json_decode($content, true)['suggestions'] ?? null) : null;
-if (!is_array($items) || !array_is_list($items)) respond(502, ['error' => 'Respons model tidak sesuai. Coba lagi.']);
+$invalid = ['error' => 'AI sudah menjawab, tapi format sarannya tidak bisa dibaca.', 'raw' => $content];
+$items = is_string($content) ? (json_decode($content)->suggestions ?? null) : null;
+if (!is_array($items)) respond(502, $invalid);
 $suggestions = [];
 foreach ($items as $item) {
-    $before = $item['before'] ?? null;
-    $after = $item['after'] ?? null;
-    if (!is_string($before) || !is_string($after) || trim($before) === '' ||
-        trim($after) === '' || $before === $after || !str_contains($text, $before)) continue;
-    $suggestions[] = ['before' => $before, 'after' => $after];
+    $before = $item->before ?? null;
+    $after = $item->after ?? null;
+    if (!is_string($before) || trim($before) === '' || !str_contains($text, $before)) respond(502, $invalid);
+    if (is_string($item->note ?? null) && trim($item->note) !== '') {
+        $suggestions[] = ['before' => $before, 'note' => $item->note];
+    } elseif (is_string($after) && trim($after) !== '' && $after !== $before) {
+        $suggestions[] = ['before' => $before, 'after' => $after];
+    } else {
+        respond(502, $invalid);
+    }
 }
-respond(200, ['suggestions' => $suggestions]);
+respond(200, ['suggestions' => $suggestions, 'raw' => $content]);

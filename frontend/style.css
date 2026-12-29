@@ -90,3 +90,4 @@ footer{font-size:10px}
 #result-text[data-word-layout]{font:10pt/1.15 "Bookman Old Style",Georgia,serif}
 #result-text[data-word-layout] .p-item{text-align:justify}
 #result-text .word-marker{display:inline-block;min-width:18pt;text-indent:0;text-align:left;white-space:pre;vertical-align:baseline}
+.ai-answer{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;background:var(--bg);padding:12px;border-radius:8px;margin-top:8px}

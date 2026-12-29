@@ -2903,6 +2903,32 @@ globalThis.T42ScopeBridge = {
   exportJson: exportScopeToJson,
   importJson: importScopeFromJson,
   generateDocx: generateInjectedDocx,
+  reviewParagraphs() {
+    const payload = buildScopeJsonPayload();
+    const rows = [];
+    for (const section of ['31','32']) {
+      if (currentActiveTab !== 'all' && currentActiveTab !== section) continue;
+      const actual = payload['scope'+section];
+      const expected = JSON.parse(JSON.stringify(actual));
+      applyStandardizedPunctuation(expected);
+      applyPuebiAndForeignFormatting(expected);
+      const plan = buildAutoListPlanForScope(actual);
+      const raw = payload.raw['section1'+(section === '31' ? '1' : '2')+'Text'];
+      for (const [i, item] of actual.entries()) {
+        const neighbor = p => p ? {text:p.text.slice(0,250),level:p.level} : null;
+        const anchor = item.text.match(/[\p{L}\d]+/gu)?.sort((a,b)=>b.length-a.length).find(w=>w.length>=4 && raw.includes(w));
+        const pos = anchor ? raw.indexOf(anchor) : -1;
+        rows.push({text:item.text, context:{
+          bagian: section === '31' ? '3.1' : '3.2', level:item.level, judul:item.isCategory, runs:item.runs,
+          acuanMesin:expected[i].runs, sebelumnya:neighbor(actual[i-1]), berikutnya:neighbor(actual[i+1]),
+          mode:document.querySelector('#numbering-mode')?.value,
+          labelOtomatis:section === '32' ? (item.level>0?'▪':'-') : plan.itemAssignments.get(i)?.label,
+          cuplikanSumber:pos<0?null:raw.slice(Math.max(0,pos-120),pos+240)
+        }});
+      }
+    }
+    return rows;
+  },
   getState: () => ({
     scope31: currentScope31,
     scope32: currentScope32,
